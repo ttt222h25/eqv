@@ -4,14 +4,17 @@ package com.eqv.visualizer.settings
 data class PresetGroup(val name: String, val presets: List<Preset>)
 
 object BuiltInPresets {
+    /** Saved on phones since the first version, so the id keeps its old spelling. */
     const val DEFAULT_ID = "builtin.nothing"
 
-    private val red = NothingColors.RED
-    private val redDeep = NothingColors.RED_DEEP
-    private val white = NothingColors.WHITE
-    private val grey = NothingColors.GREY
+    private val red = BaseColors.RED
+    private val redDeep = BaseColors.RED_DEEP
+    private val white = BaseColors.WHITE
+    private val grey = BaseColors.GREY
 
     // Palette used by the occasion presets (ARGB).
+    private const val HOT_PINK = 0xFFFF1488.toInt()
+    private const val SUN = 0xFFFFC800.toInt()
     private const val AMBER = 0xFFFFB347.toInt()
     private const val PEACH = 0xFFFF8A65.toInt()
     private const val PINK = 0xFFFF6FB5.toInt()
@@ -51,6 +54,17 @@ object BuiltInPresets {
     private fun p(id: String, name: String, look: Look) =
         Preset(id = "builtin.$id", name = name, builtIn = true, look = look)
 
+    /** The look a new install starts with: glass bars in the app's own colors. */
+    val defaultLook = Look(
+        // Off, but in matching colors for when it's switched on.
+        edge = EdgeLayer(enabled = false, color = gradient(HOT_PINK, ORANGE, glow = 0.45f), thicknessDp = 2.5f, glowWidthDp = 22f),
+        bars = BarsLayer(
+            style = BarsStyle.GLASS, mirror = true, height = 0.18f, thickness = 0.88f, span = 0.92f, cornerRadiusDp = 9f, marginDp = 10f,
+            color = bands(HOT_PINK, ORANGE, SUN, glow = 0.35f),
+        ),
+        motion = Motion(bandCount = 8, decayMs = 220f),
+    )
+
     private val off = BarsLayer(enabled = false)
     private val noPulse = PulseLayer(enabled = false)
 
@@ -58,9 +72,9 @@ object BuiltInPresets {
         PresetGroup(
             "Everyday",
             listOf(
-                Preset(id = DEFAULT_ID, name = "Nothing", builtIn = true, look = Look()),
+                Preset(id = DEFAULT_ID, name = "Glass", builtIn = true, look = defaultLook),
                 p(
-                    "glyph", "Glyph",
+                    "glyph", "Signal",
                     Look(
                         edge = EdgeLayer(
                             style = EdgeStyle.SPLIT,
@@ -88,7 +102,7 @@ object BuiltInPresets {
                         motion = Motion(bandCount = 16, decayMs = 280f),
                     ),
                 ),
-                // Black and white only: dot bars like the Glyph Matrix.
+                // Black and white only: dot bars like an LED sign.
                 p(
                     "mono", "Mono",
                     Look(
@@ -193,7 +207,7 @@ object BuiltInPresets {
                         motion = Motion(bandCount = 12, attackMs = 5f, decayMs = 160f, peakHoldMs = 500f),
                     ),
                 ),
-                // Nothing-style perforated dot screen; the vignette closes in on the kick.
+                // Perforated dot screen; the vignette closes in on the kick.
                 p(
                     "dotmatrix", "Dot Matrix",
                     Look(

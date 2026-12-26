@@ -56,7 +56,9 @@ class BarsLayerRenderer {
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rect = RectF()
+    private val part = RectF()
     private val path = Path()
     private val glow = GlowPass("bars")
 
@@ -122,6 +124,10 @@ class BarsLayerRenderer {
                     barRect(side, g.width, g.height, center, base, len, barW / 2f)
                     c.drawRoundRect(rect, radius, radius, paint)
                 }
+                BarsStyle.GLASS -> {
+                    barRect(side, g.width, g.height, center, base, max(len, min(barW, maxLen)), barW / 2f)
+                    glassBar(c, g.density, color, opacity, radius, horizontal)
+                }
                 BarsStyle.BLOCKS -> {
                     barRect(side, g.width, g.height, center, base, len, barW / 2f)
                     c.drawRect(rect, paint)
@@ -167,6 +173,50 @@ class BarsLayerRenderer {
             linePaint.color = ColorResolver.withAlpha(ctx.colors.at(cfg.color, 0.5f), opacity)
             c.drawPath(path, linePaint)
         }
+    }
+
+    /** One bar of tinted glass in [rect]: see-through body, lit rim, a reflection and a bright core. */
+    private fun glassBar(c: Canvas, density: Float, color: Int, opacity: Float, radius: Float, upright: Boolean) {
+        val white = 0xFFFFFFFF.toInt()
+        val w = if (upright) rect.width() else rect.height()
+        val rim = min(1.3f * density, w * 0.12f)
+        paint.color = ColorResolver.withAlpha(color, opacity * 0.62f)
+        c.drawRoundRect(rect, radius, radius, paint)
+        rimPaint.strokeWidth = rim
+        rimPaint.color = ColorResolver.withAlpha(ColorResolver.lerpColor(color, white, 0.35f), opacity * 0.95f)
+        rect.inset(rim / 2f, rim / 2f)
+        c.drawRoundRect(rect, radius, radius, rimPaint)
+        // The reflection sits near one long side; too narrow bars only get the core.
+        if (w > 7f * density) {
+            part.set(rect)
+            if (upright) {
+                part.left += w * 0.12f
+                part.right = part.left + w * 0.09f
+            } else {
+                part.top += w * 0.12f
+                part.bottom = part.top + w * 0.09f
+            }
+            shrinkEnds(upright, radius * 0.8f)
+            paint.color = ColorResolver.withAlpha(white, opacity * 0.5f)
+            c.drawRoundRect(part, w * 0.05f, w * 0.05f, paint)
+        }
+        part.set(rect)
+        val half = w * 0.11f
+        if (upright) {
+            part.left = rect.centerX() - half
+            part.right = rect.centerX() + half
+        } else {
+            part.top = rect.centerY() - half
+            part.bottom = rect.centerY() + half
+        }
+        shrinkEnds(upright, w * 0.3f)
+        paint.color = ColorResolver.withAlpha(ColorResolver.lerpColor(color, white, 0.88f), opacity)
+        c.drawRoundRect(part, half, half, paint)
+    }
+
+    /** Pulls both ends of [part] in by [by], but never past its middle. */
+    private fun shrinkEnds(upright: Boolean, by: Float) {
+        if (upright) part.inset(0f, min(by, part.height() * 0.4f)) else part.inset(min(by, part.width() * 0.4f), 0f)
     }
 
     /** Rect for a bar growing from [base] (distance from the edge) by [len]. */

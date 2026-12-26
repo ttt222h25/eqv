@@ -1,12 +1,12 @@
-# EQV: music visualizer overlay for Nothing Phone (3)
+# EQV: music visualizer overlay for Android
 
-A system-wide, click-through music visualizer that runs on top of any app (Spotify, YouTube, anything), in the spirit of Muviz Edge. It has a Nothing-style settings app (black, white, one red accent, dot-matrix headings) with a live preview for every control.
+A system-wide, click-through music visualizer that runs on top of any app (Spotify, YouTube, anything), in the spirit of Muviz Edge. Its own app shows your presets as a stack of glass sleeves (day and dark look) with a live preview for every control.
 
 - **Layers** (combine freely, independent settings): edge lighting that follows the real rounded corners and punch-hole, EQ bars (bottom/top/both/sides), radial ring, waveform, and beat pulse (vignette/flash/ring).
 - **Radial ring**: bars, dots, line, filled or LED segments; bars grow outward, inward or both ways; bar count (auto or up to 180), arc (half rings, arches), start angle, oval shape, round or square ends, rotation, spin kick on beats, beat bounce, breathe with the bass, base circle, glowing center fill and peak dots. The beat ring has its own start size, growth, width, 1–3 ripple rings and fill.
 - **Room** (green screen): the visuals full screen on a solid color you pick (chroma green, bright green, blue, magenta, black, white, grey or any custom color), with status bars hidden and the screen kept on. Tap to show/hide controls: background, preset ‹ ›, screen filter on/off (off keeps the key color clean), song & preset name, demo beat. Record the screen and key the color out in a video editor, or just enjoy it. The overlay hides while the room is open.
 - **Room backgrounds**: besides a solid color, *Album glow* (soft blobs of the cover's colors drifting and swelling with the bass, brightening on beats) and *Blurred cover* (the cover blurred big, slowly zooming and panning, pulsing with the bass); both crossfade to the next song and can carry soft floating particles. Darkness, drift, react, particles and blur are adjustable, and *Softness* blurs the visuals' edges into a dreamy glow. The Dream and Bloom presets (Chill) are made for it.
-- **Guides**: every page has a **?** with a guide that explains each setting on it, a one-time "New here?" card, and Home → Guides lists them all. Create shows a TIP card on every step and its guide walks through all six steps.
+- **Guides**: every page has a **?** with a guide that explains each setting on it, a one-time "New here?" card, and Settings → Guides lists them all. Create shows a TIP card on every step and its guide walks through all six steps.
 - **Screen filters** (Opera GX style): CRT, VHS, film, night vision, pocket LCD, dot matrix, glitch, or custom (scanlines, RGB stripes, pixel grid, tube edge, vignette, color wash, grain, roll bar, VHS tracking). Filters react to the music: *Follow* scales each part with its band's level (bass → scanlines/vignette/tube edge, mids → RGB stripes/grid, treble → grain/flicker/tape noise, loudness → color wash and roll bar), and *Punch* makes each part pump when its band jumps above the song's own recent average, so quiet and loud songs hit equally hard; kicks also jolt the lines and roll bar forward. Wash can follow the album art. Optional beat hits: flicker, scan jump, glitch bands, grain burst, vignette pump, color pulse. Drawn on top of other apps, since Android doesn't let an app change their pixels.
 - **Beat haptics** (one global setting, off by default, never switched by presets): crisp Tap by default, only on strong kicks, strength curve + minimum gap; composition primitives with waveform fallbacks.
 - **Shake** (classic, off in all presets): a fake screen shake of the visuals (scale/offset pulse + chromatic edge flash + haptic). The in-app preview can shake for real.
@@ -77,3 +77,7 @@ The render and audio hot loops reuse every buffer; the settings model holds ever
 - **HQ capture** asks for consent every session, shows a red chip, and stops at screen lock (Android 14/15). **Spotify blocks capture** entirely, which is why Auto uses the system Visualizer API.
 - **No real shake of other apps** without root. Thump fakes it.
 - **Filters can't warp, blur or recolor other apps.** They add light and shade on top, so there's no screen curvature and no true black-and-white or night-vision recolor. The color wash also lightens dark areas a little.
+
+## Credits
+
+Headings use Big Shoulders, under the SIL Open Font License 1.1 (`licenses/OFL-big-shoulders.txt`, also in the app under Settings → Font license).

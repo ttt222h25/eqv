@@ -12,15 +12,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -64,15 +65,16 @@ import com.eqv.visualizer.RuntimeState
 import com.eqv.visualizer.haptics.BeatHaptics
 import com.eqv.visualizer.media.MediaMonitor
 import com.eqv.visualizer.render.VisualizerView
+import com.eqv.visualizer.settings.CoverStyle
 import com.eqv.visualizer.settings.PresetOps
 import com.eqv.visualizer.settings.Room
 import com.eqv.visualizer.settings.RoomBackdrop
-import com.eqv.visualizer.settings.CoverStyle
 import com.eqv.visualizer.settings.RoomColors
 import com.eqv.visualizer.settings.RoomCorner
 import com.eqv.visualizer.settings.RoomOrientation
 import com.eqv.visualizer.settings.SettingsRepository
-import com.eqv.visualizer.ui.theme.Nothing
+import com.eqv.visualizer.ui.theme.Tone
+import com.eqv.visualizer.ui.theme.candy
 import kotlin.math.roundToInt
 
 /**
@@ -98,7 +100,7 @@ fun RoomScreen(onExit: () -> Unit, onHelp: () -> Unit) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     // Album backgrounds start dark, so there's no flash of the solid color before the first frame.
-    Box(Modifier.fillMaxSize().background(if (room.backdrop == RoomBackdrop.SOLID) Color(room.background) else Nothing.Black)) {
+    Box(Modifier.fillMaxSize().background(if (room.backdrop == RoomBackdrop.SOLID) Color(room.background) else Color.Black)) {
         AndroidView(
             factory = { ctx ->
                 VisualizerView(ctx, preview = false, room = true).also { v ->
@@ -125,7 +127,7 @@ fun RoomScreen(onExit: () -> Unit, onHelp: () -> Unit) {
                 room = room,
                 track = media.top,
                 presetName = PresetOps.find(s, s.activePresetId)?.name ?: "Custom",
-                textColor = if (room.backdrop == RoomBackdrop.SOLID) infoColor(room.background) else Nothing.White,
+                textColor = if (room.backdrop == RoomBackdrop.SOLID) infoColor(room.background) else Color.White,
                 // Clear of the camera hole and rounded corners, whichever way the phone is turned.
                 modifier = Modifier
                     .align(cornerAlignment(room.infoPosition))
@@ -196,7 +198,7 @@ private fun infoColor(bg: Int): Color {
     val r = (bg shr 16) and 0xFF
     val g = (bg shr 8) and 0xFF
     val b = bg and 0xFF
-    return if (0.299 * r + 0.587 * g + 0.114 * b > 150) Nothing.Black else Nothing.White
+    return if (0.299 * r + 0.587 * g + 0.114 * b > 150) Color.Black else Color.White
 }
 
 /**
@@ -258,13 +260,13 @@ private fun RoomControls(
             .padding(12.dp)
             .then(if (landscape) Modifier.widthIn(max = 420.dp).fillMaxHeight() else Modifier.fillMaxWidth().heightIn(max = 520.dp))
             .clip(RoundedCornerShape(28.dp))
-            .background(Nothing.Black.copy(alpha = 0.86f))
-            .border(1.dp, Nothing.Line, RoundedCornerShape(28.dp))
+            .background(Tone.surface.copy(alpha = 0.93f))
+            .border(1.2.dp, Brush.verticalGradient(listOf(Tone.rim, Tone.rimEnd)), RoundedCornerShape(28.dp))
             .verticalScroll(rememberScrollState())
             .padding(vertical = 12.dp),
     ) {
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("ROOM", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            Text("Room", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             HelpButton(onHelp)
             Spacer(Modifier.width(8.dp))
             GhostButton("Exit", onClick = onExit)
@@ -278,7 +280,7 @@ private fun RoomControls(
                 if (room.backdrop == RoomBackdrop.ALBUM_GLOW) "Soft light in the colors of the song's cover, drifting and breathing with the music."
                 else "The song's cover, blurred, slowly drifting and pulsing with the bass. Fades to the next one when the song changes.",
             )
-            if (!canReadSongs) Hint("Needs notification access to see the cover: Home → More → Setup. Until then it uses the color below.")
+            if (!canReadSongs) Hint("Needs notification access to see the cover: Settings → Setup. Until then it uses the color below.")
             SliderRow("Darkness", room.dim, 0f..0.9f, ::pct) { v -> onEdit { it.copy(dim = v) } }
             SliderRow("Drift", room.drift, 0f..1f, { if (it < 0.02f) "still" else pct(it) }) { v -> onEdit { it.copy(drift = v) } }
             SliderRow("React to music", room.react, 0f..1f, ::pctOff) { v -> onEdit { it.copy(react = v) } }
@@ -287,9 +289,9 @@ private fun RoomControls(
                 SliderRow("Blur", room.blur, 0f..1f, ::pct) { v -> onEdit { it.copy(blur = v) } }
             }
             Text(
-                "WHEN THERE'S NO COVER",
+                "When there's no cover",
                 style = MaterialTheme.typography.labelMedium,
-                color = Nothing.Grey,
+                color = Tone.textDim,
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 8.dp),
             )
         }
@@ -307,7 +309,7 @@ private fun RoomControls(
         Text(
             "Now ${hex(room.background)}",
             style = MaterialTheme.typography.labelMedium,
-            color = Nothing.Grey,
+            color = Tone.textDim,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
         )
 
@@ -346,7 +348,7 @@ private fun RoomControls(
         SwitchRow(
             "Show the song",
             room.showInfo,
-            if (canReadSongs) "Cover and name from Spotify or any player" else "Needs notification access: Home → More → Setup",
+            if (canReadSongs) "Cover and name from Spotify or any player" else "Needs notification access: Settings → Setup",
         ) { v -> onEdit { it.copy(showInfo = v) } }
         if (room.showInfo) {
             SwitchRow("Cover", room.showCover) { v -> onEdit { it.copy(showCover = v) } }
@@ -375,7 +377,7 @@ private fun RoomControls(
     }
 }
 
-/** A round color swatch with its name under it. */
+/** A glass color swatch with its name under it. */
 @Composable
 private fun Swatch(name: String, color: Int, selected: Boolean, ring: Boolean = false, onClick: () -> Unit) {
     Column(
@@ -383,17 +385,17 @@ private fun Swatch(name: String, color: Int, selected: Boolean, ring: Boolean = 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(Color(color))
-                .border(if (selected) 3.dp else 1.dp, if (selected) Nothing.White else Nothing.Line, CircleShape),
+            Modifier.size(44.dp).candy(Color(color), 15.dp)
+                .border(if (selected) 3.dp else 1.dp, if (selected) Tone.text else Tone.line, RoundedCornerShape(15.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (ring) Text("+", style = MaterialTheme.typography.titleMedium, color = infoColor(color))
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            name.uppercase(),
+            name,
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) Nothing.White else Nothing.Grey,
+            color = if (selected) Tone.text else Tone.textDim,
             maxLines = 2,
         )
     }

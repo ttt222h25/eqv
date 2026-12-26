@@ -41,8 +41,8 @@ class UiShots(private val screen: Screen) {
     fun shot() {
         val watchdog = Watchdog("ui-${screen.name.lowercase()}")
         // A busy moment of the demo song, so the live preview shows something.
-        val nothing = BuiltInPresets.all.first()
-        SimulatedAudio(nothing.look, AudioEngine.ring).advanceTo(3_200_000_000L)
+        val first = BuiltInPresets.all.first()
+        SimulatedAudio(first.look, AudioEngine.ring).advanceTo(3_200_000_000L)
         if (screen == Screen.ROOM) showFakeSong(rule.activity)
         // Manual clock: the preview and meters animate forever, so "idle" would never come.
         rule.mainClock.autoAdvance = false

@@ -27,7 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eqv.visualizer.RuntimeState
 import com.eqv.visualizer.audio.AudioEngine
 import com.eqv.visualizer.audio.dsp.AnalysisFrame
-import com.eqv.visualizer.ui.theme.Nothing
+import com.eqv.visualizer.ui.theme.Tone
 
 /** Live analyzer internals: bands, peaks, flux vs threshold, beats, source and frame stats. */
 @Composable
@@ -74,7 +74,7 @@ fun DebugScreen() {
             val w = size.width / n
             for (i in 0 until frame.bandCount) {
                 val h = frame.bands[i] * size.height
-                drawRect(Nothing.Red, Offset(i * w + 1f, size.height - h), Size(w - 2f, h))
+                drawRect(Tone.accent, Offset(i * w + 1f, size.height - h), Size(w - 2f, h))
                 val p = size.height - frame.peaks[i] * size.height
                 drawRect(Color.White, Offset(i * w + 1f, p), Size(w - 2f, 3f))
             }
@@ -91,8 +91,8 @@ fun DebugScreen() {
                 val x0 = k * dx
                 val x1 = (k + 1) * dx
                 drawLine(Color.White, Offset(x0, size.height * (1 - flux[i0] / max)), Offset(x1, size.height * (1 - flux[i1] / max)), 2f)
-                drawLine(Nothing.Grey, Offset(x0, size.height * (1 - thr[i0] / max)), Offset(x1, size.height * (1 - thr[i1] / max)), 1.5f)
-                if (beats[i1]) drawLine(Nothing.Red, Offset(x1, 0f), Offset(x1, size.height), 3f)
+                drawLine(Tone.textDim, Offset(x0, size.height * (1 - thr[i0] / max)), Offset(x1, size.height * (1 - thr[i1] / max)), 1.5f)
+                if (beats[i1]) drawLine(Tone.accent, Offset(x1, 0f), Offset(x1, size.height), 3f)
             }
         }
         SectionTitle("Engine")

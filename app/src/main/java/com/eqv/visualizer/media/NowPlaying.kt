@@ -197,7 +197,7 @@ object AlbumPalette {
         executor.execute {
             try {
                 val p = Palette.from(bitmap).maximumColorCount(16).generate()
-                val fallback = 0xFFD71921.toInt()
+                val fallback = 0xFFF5006F.toInt()
                 val candidates = listOfNotNull(
                     p.vibrantSwatch?.rgb,
                     p.lightVibrantSwatch?.rgb,

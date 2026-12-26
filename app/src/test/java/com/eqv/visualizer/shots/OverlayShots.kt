@@ -32,7 +32,7 @@ class OverlayShots(private val index: Int, private val preset: Preset) {
         @ParameterizedRobolectricTestRunner.Parameters(name = "{1}")
         fun params(): List<Array<Any>> = BuiltInPresets.all.mapIndexed { i, p -> arrayOf<Any>(i, p) }
 
-        // Half the Nothing Phone (3)'s 1260 x 2800 screen.
+        // Half of a 1260 x 2800 phone screen.
         const val W = 630
         const val H = 1400
         const val DENSITY = 2.875f / 2f

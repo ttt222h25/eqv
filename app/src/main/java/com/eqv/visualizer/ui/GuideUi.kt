@@ -29,26 +29,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eqv.visualizer.settings.SettingsRepository
-import com.eqv.visualizer.ui.theme.Nothing
+import com.eqv.visualizer.ui.theme.Tone
+import com.eqv.visualizer.ui.theme.candy
+import com.eqv.visualizer.ui.theme.glass
+import com.eqv.visualizer.ui.theme.pageBackground
 
 /** Full-screen reader for one [Guide]. */
 @Composable
 fun GuideDialog(guide: Guide, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Nothing.Black).systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().pageBackground().systemBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("GUIDE", style = MaterialTheme.typography.labelMedium, color = Nothing.Grey)
-                    Text(guide.title.uppercase(), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Guide", style = MaterialTheme.typography.labelMedium, color = Tone.textDim)
+                    Text(guide.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 GhostButton("Close", onClick = onClose)
             }
@@ -76,7 +81,7 @@ fun GuideBody(guide: Guide) {
                 Text(
                     section.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Nothing.Grey,
+                    color = Tone.textDim,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                 )
             }
@@ -95,10 +100,10 @@ fun GuideBody(guide: Guide) {
 @Composable
 fun HelpButton(onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).border(1.dp, Nothing.Line, CircleShape).clickable(onClick = onClick),
+        Modifier.size(46.dp).glass(23.dp).clickable(onClick = onClick).semantics { contentDescription = "Guide" },
         contentAlignment = Alignment.Center,
     ) {
-        Text("?", style = MaterialTheme.typography.titleMedium, color = Nothing.White)
+        Text("?", style = MaterialTheme.typography.titleMedium, color = Tone.text)
     }
 }
 
@@ -112,7 +117,7 @@ fun GuideBanner(guide: Guide, onOpen: () -> Unit) {
     fun seen() = repo.update { it.copy(guidesSeen = it.guidesSeen + guide.key) }
     Card {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-            Text("NEW HERE?", style = MaterialTheme.typography.labelMedium, color = Nothing.RedText)
+            Text("New here?", style = MaterialTheme.typography.labelMedium, color = Tone.accentText)
             Spacer(Modifier.height(4.dp))
             Text(
                 "The ${guide.title} guide explains every setting on this page. Open it any time with ? at the top.",
@@ -130,26 +135,26 @@ fun GuideBanner(guide: Guide, onOpen: () -> Unit) {
     }
 }
 
-/** A "TIP" card with numbered things to do, used at the top of each Create step. */
+/** A "Tip" card with numbered things to do, used at the top of each Create step. */
 @Composable
 fun TipCard(lines: List<String>, onHide: () -> Unit) {
     Card {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Nothing.Red))
+                Box(Modifier.size(12.dp).candy(Tone.accent, 4.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("TIP", style = MaterialTheme.typography.labelMedium, color = Nothing.RedText, modifier = Modifier.weight(1f))
+                Text("Tip", style = MaterialTheme.typography.labelMedium, color = Tone.accentText, modifier = Modifier.weight(1f))
                 Text(
-                    "HIDE TIPS",
+                    "Hide tips",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Nothing.Grey,
+                    color = Tone.textDim,
                     modifier = Modifier.clip(CircleShape).clickable(onClick = onHide).padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
             Spacer(Modifier.height(6.dp))
             lines.forEachIndexed { i, line ->
                 Row(Modifier.padding(vertical = 3.dp)) {
-                    Text("${i + 1}.", style = MaterialTheme.typography.bodyMedium, color = Nothing.Grey, modifier = Modifier.width(22.dp))
+                    Text("${i + 1}.", style = MaterialTheme.typography.bodyMedium, color = Tone.textDim, modifier = Modifier.width(22.dp))
                     Text(line, style = MaterialTheme.typography.bodyMedium)
                 }
             }

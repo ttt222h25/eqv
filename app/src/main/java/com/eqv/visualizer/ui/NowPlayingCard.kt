@@ -49,7 +49,6 @@ import com.eqv.visualizer.media.NowPlaying
 import com.eqv.visualizer.settings.CoverStyle
 import com.eqv.visualizer.settings.Room
 import com.eqv.visualizer.settings.RoomCorner
-import com.eqv.visualizer.ui.theme.Nothing
 import kotlinx.coroutines.delay
 
 /**
@@ -69,7 +68,7 @@ fun NowPlayingCard(room: Room, track: NowPlaying?, presetName: String, textColor
     val k = room.infoSize.coerceIn(Room.MIN_SIZE, Room.MAX_SIZE)
     val center = room.infoPosition == RoomCorner.TOP_CENTER || room.infoPosition == RoomCorner.BOTTOM_CENTER
     val right = room.infoPosition == RoomCorner.TOP_RIGHT || room.infoPosition == RoomCorner.BOTTOM_RIGHT
-    val color = if (room.infoBackdrop) Nothing.White else textColor
+    val color = if (room.infoBackdrop) Color.White else textColor
     val align = when {
         center -> TextAlign.Center
         right -> TextAlign.End
@@ -92,7 +91,7 @@ fun NowPlayingCard(room: Room, track: NowPlaying?, presetName: String, textColor
             if (preset != null) {
                 Spacer(Modifier.height(2.dp * k))
                 Text(
-                    preset.uppercase(),
+                    preset,
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = (11f * k).sp),
                     color = color.copy(alpha = 0.65f),
                     maxLines = 1,
@@ -135,7 +134,7 @@ fun NowPlayingCard(room: Room, track: NowPlaying?, presetName: String, textColor
         Box(
             modifier
                 .clip(RoundedCornerShape(22.dp * k))
-                .background(Nothing.Black.copy(alpha = 0.55f))
+                .background(Color.Black.copy(alpha = 0.55f))
                 .padding(14.dp * k),
         ) { content() }
     } else {
@@ -185,8 +184,8 @@ private fun Cover(track: NowPlaying, style: CoverStyle, size: Dp) {
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = m)
         } else {
-            Box(m.background(Nothing.SurfaceHigh), contentAlignment = Alignment.Center) {
-                Text("♪", color = Nothing.Grey, fontSize = (size.value * 0.35f).sp)
+            Box(m.background(Color(0xFF242424)), contentAlignment = Alignment.Center) {
+                Text("♪", color = Color(0xFFB4B4B4), fontSize = (size.value * 0.35f).sp)
             }
         }
     }

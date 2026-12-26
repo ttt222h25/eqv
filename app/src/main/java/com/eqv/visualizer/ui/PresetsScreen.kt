@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,7 @@ import com.eqv.visualizer.settings.BuiltInPresets
 import com.eqv.visualizer.settings.Preset
 import com.eqv.visualizer.settings.PresetOps
 import com.eqv.visualizer.settings.SettingsRepository
-import com.eqv.visualizer.ui.theme.Nothing
+import com.eqv.visualizer.ui.theme.Tone
 
 private sealed interface PresetDialog {
     data object SaveNew : PresetDialog
@@ -103,7 +104,7 @@ fun PresetsScreen(go: (Screen) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton("+ Create") { go(Screen.CRAFT) }
             GhostButton("Save a copy") { dialog = PresetDialog.SaveNew }
         }
@@ -118,11 +119,17 @@ fun PresetsScreen(go: (Screen) -> Unit) {
             if (s.userPresets.isNotEmpty()) add("My presets" to s.userPresets)
             for (g in BuiltInPresets.groups) add(g.name to g.presets.map { PresetOps.find(s, it.id) ?: it })
         }
+        // Same order as the stack on home, so a preset has the same sleeve in both.
+        val sleeves = remember(s.userPresets, s.presetEdits) {
+            val all = PresetOps.allPresets(s)
+            all.map { it.id }.zip(SleeveArt.forPresets(all)).toMap()
+        }
         for ((title, list) in sections) {
             Group(title) {
                 for (p in list) {
                     PresetRow(
                         p = p,
+                        sleeve = sleeves[p.id] ?: SleeveArt.of(p.look),
                         active = p.id == s.activePresetId,
                         edited = PresetOps.isEdited(s, p.id),
                         onReset = { repo.update { PresetOps.resetBuiltIn(it, p.id) } },
@@ -170,6 +177,7 @@ fun PresetsScreen(go: (Screen) -> Unit) {
 @Composable
 private fun PresetRow(
     p: Preset,
+    sleeve: Sleeve,
     active: Boolean,
     edited: Boolean,
     onReset: () -> Unit,
@@ -180,22 +188,23 @@ private fun PresetRow(
     onExport: () -> Unit,
     onCopy: () -> Unit,
 ) {
+    val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onApply).padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().then(if (active) Modifier.background(Tone.groove) else Modifier).clickable(onClick = onApply).padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(if (active) Nothing.Red else Nothing.Line))
-        Spacer(Modifier.size(14.dp))
+        Image(SleeveArt.image(ctx, sleeve, Tone.dark), null, Modifier.size(52.dp))
+        Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.name, style = MaterialTheme.typography.bodyLarge)
+            Text(p.name, style = MaterialTheme.typography.bodyLarge, color = if (active) Tone.accentText else Tone.text)
             Text(describe(p, edited), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box {
             Text(
                 "⋮",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Nothing.Grey,
+                color = Tone.textDim,
                 modifier = Modifier.clickable { menu = true }.padding(horizontal = 12.dp, vertical = 4.dp),
             )
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -204,7 +213,7 @@ private fun PresetRow(
                 DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menu = false; onDuplicate() })
                 DropdownMenuItem(text = { Text("Export file") }, onClick = { menu = false; onExport() })
                 DropdownMenuItem(text = { Text("Copy JSON") }, onClick = { menu = false; onCopy() })
-                if (!p.builtIn) DropdownMenuItem(text = { Text("Delete", color = Nothing.RedText) }, onClick = { menu = false; onDelete() })
+                if (!p.builtIn) DropdownMenuItem(text = { Text("Delete", color = Tone.accentText) }, onClick = { menu = false; onDelete() })
             }
         }
     }
@@ -219,7 +228,7 @@ private fun describe(p: Preset, edited: Boolean): String {
         "Wave".takeIf { l.wave.enabled },
         "Pulse".takeIf { l.pulse.enabled },
         "${filterLabel(l.filter.style)} filter".takeIf { l.filter.enabled },
-    ).joinToString(" · ").ifEmpty { "Nothing on" }
+    ).joinToString(" · ").ifEmpty { "All off" }
     val extras = listOfNotNull("shake".takeIf { l.thump.enabled })
     return (if (edited) "Edited · " else "") + layers + if (extras.isNotEmpty()) " · " + extras.joinToString() else ""
 }
@@ -236,7 +245,7 @@ private fun TextDialog(
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Nothing.Surface,
+        containerColor = Tone.surface,
         title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
         text = {
             OutlinedTextField(
@@ -247,7 +256,7 @@ private fun TextDialog(
                 label = { Text(label) },
             )
         },
-        confirmButton = { TextButton(onClick = { onOk(text) }) { Text("OK", color = Nothing.RedText) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL", color = Nothing.Grey) } },
+        confirmButton = { TextButton(onClick = { onOk(text) }) { Text("OK", style = MaterialTheme.typography.labelLarge, color = Tone.accentText) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", style = MaterialTheme.typography.labelLarge, color = Tone.textDim) } },
     )
 }

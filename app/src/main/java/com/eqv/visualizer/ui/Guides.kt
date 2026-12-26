@@ -3,7 +3,7 @@ package com.eqv.visualizer.ui
 /*
  * The written tutorials: one guide per screen, explaining every setting on it in plain words,
  * plus the step-by-step walkthrough for Create. Shown from the "?" in the header, from the
- * "New here?" banner the first time a screen opens, and from Home → Guides.
+ * "New here?" banner the first time a screen opens, and from Settings → Guides.
  */
 
 data class GuideItem(val name: String, val text: String)
@@ -32,12 +32,13 @@ object Guides {
         Screen.CRAFT -> create
         Screen.ROOM -> room
         Screen.PERMISSIONS -> setup
+        Screen.SETTINGS -> settings
         Screen.DEBUG, Screen.GUIDES -> null
     }
 
     /** Every guide, in the order the Guides page lists them. */
     val all: List<Guide> by lazy {
-        listOf(home, create, visuals, filter, motion, beat, room, lab, presets, haptics, shake, audio, behavior, performance, setup)
+        listOf(home, create, visuals, filter, motion, beat, room, lab, presets, haptics, shake, audio, behavior, performance, settings, setup)
     }
 
     /** The colors part, shared by every layer's Color group. */
@@ -56,27 +57,28 @@ object Guides {
     val home = Guide(
         key = "home",
         title = "Home",
-        intro = "Everything starts here: turn the visualizer on, pick a preset, and open any setting. The live preview at the top always shows exactly what you'll see over your apps.",
+        intro = "Everything starts here: turn the visualizer on, pick a preset, and open any setting. Your presets stand in a row of glass sleeves; the front one is the one that's on.",
         sections = listOf(
             GuideSection(
                 "First time",
                 items = listOf(
-                    item("1. Setup", "If you see \"Finish setup\", tap Open setup and allow each item. Without \"Display over other apps\" the visuals can't appear over Spotify, YouTube and the rest."),
-                    item("2. Turn it on", "Flip the Visualizer switch. With \"Start with music\" on (Behavior), it appears by itself when music plays and leaves when it stops."),
-                    item("3. Pick a preset", "Tap a group (Everyday, Party, Chill…) then a preset. It changes right away."),
-                    item("4. Make it yours", "Tap + Create for a guided walkthrough, or open Visuals, Filter, Motion and Beat to tweak the current preset."),
+                    item("1. Setup", "If a card at the bottom says Set up, tap it and allow each item. Without \"Display over other apps\" the visuals can't appear over Spotify, YouTube and the rest."),
+                    item("2. Turn it on", "Tap the power button at the top right: pink means on. With \"Start with music\" on (Behavior), it appears by itself when music plays and leaves when it stops."),
+                    item("3. Pick a preset", "Swipe the glass sleeves in any direction. The one that lands in front is switched on."),
+                    item("4. Make it yours", "Tap + for a guided walkthrough, or tap the front sleeve (or Edit) to change the current preset."),
                 ),
             ),
             GuideSection(
                 "What's on this page",
                 items = listOf(
-                    item("Live preview", "A tiny copy of your screen with the visuals on it. Tap \"Demo off\" to switch on a built-in beat if no music is playing."),
-                    item("Visualizer", "The main on/off switch. The line under it says what it's doing: Armed (waiting for music), Active, or why it's hidden or paused."),
-                    item("Preset", "\"· edited\" means you changed the preset. Edits save into it automatically; All presets can reset a built-in one."),
-                    item("Customize", "Visuals: the shapes (edge, bars, ring, wave, pulse). Filter: old TV, film and other screen effects. Motion: how the shapes move. Beat: how beats are found."),
-                    item("Try it", "Test lab: test presets with your own songs or test sounds. Room: the visuals full screen on green or any color."),
-                    item("More", "Audio source, Behavior (auto start, hiding, pauses, sync), Haptics, Shake, Performance and Setup."),
-                    item("?", "Every page has a ? at the top right. Tap it any time for that page's guide."),
+                    item("Glass sleeves", "One per preset. The shape inside is its main visual and the glass has its color. Tap one further back to bring it forward."),
+                    item("Power button", "The main on/off switch. The line under EQV says what it's doing: the song that's playing, Armed (waiting for music), or why it's hidden or paused."),
+                    item("Preset panel", "The name of the front preset and what's in it. \"Edited\" means you changed it: edits save by themselves, and the presets page can reset a built-in one. The four squares open the list of all presets."),
+                    item("Edit", "The shapes (edge, bars, ring, wave, pulse) with a live preview, plus Filter, Motion, Beat and Shake at the bottom of that page."),
+                    item("Room", "The visuals full screen on green or any color."),
+                    item("Test lab", "Try presets with your own songs or test sounds."),
+                    item("Settings", "Day or dark look, audio source, behavior (auto start, hiding, pauses, sync), haptics, performance, setup and all guides."),
+                    item("?", "Every other page has a ? at the top right with its own guide. All guides are in Settings."),
                 ),
             ),
         ),
@@ -94,7 +96,7 @@ object Guides {
                 items = listOf(
                     item("Next / Back", "The buttons at the bottom move between steps. The dots at the top show where you are. Your choices stay when you go back."),
                     item("Nothing is saved until the end", "You're working on a draft. Cancel or the back gesture on step 1 throws it away and restores your old preset."),
-                    item("Tips", "The TIP card at the top of each step says what to do. Close them with HIDE TIPS; turn them back on in Home → Guides."),
+                    item("Tips", "The TIP card at the top of each step says what to do. Close them with HIDE TIPS; turn them back on in Settings → Guides."),
                     item("Test while you build", "Turn on Demo in the preview to see the visuals move without music, or play a song in any app."),
                 ),
             ),
@@ -123,7 +125,7 @@ object Guides {
                 "Step 3 · Colors",
                 "One tap colors every layer at once. Then fine-tune each layer if you want.",
                 listOf(
-                    item("Palettes", "Nothing (red/white), Mono, Album art (follows the song's cover), Rainbow, Sunset, Ocean, Neon, Lava, Aurora, Candy. The selected one has a white border."),
+                    item("Palettes", "Red & white, Mono, Album art (follows the song's cover), Rainbow, Sunset, Ocean, Neon, Lava, Aurora, Candy. The selected one has a white border."),
                     item("Fine-tune", "Pick a layer tab, then change its color type, colors, glow and opacity. See \"Colors\" below for what each one does."),
                 ),
             ),
@@ -202,7 +204,7 @@ object Guides {
                 "Classic equalizer bars. Left is bass, right is treble (unless Mirror is on).",
                 listOf(
                     item("Position", "Bottom, Top, Top + bottom, or Sides (left and right edges)."),
-                    item("Style", "Rounded, Blocks (square), Dots (stacked dots), or Line (one line joining the bar tops)."),
+                    item("Style", "Rounded, Blocks (square), Dots (stacked dots), Line (one line joining the bar tops), or Glass (see-through with a bright core)."),
                     item("Height", "Tallest a bar can get, as a part of the screen."),
                     item("Thickness", "Bar width. 100% = no gap between bars."),
                     item("Span", "How much of the edge the bars cover, centered."),
@@ -420,7 +422,7 @@ object Guides {
             GuideSection(
                 "Using the room",
                 items = listOf(
-                    item("Open it", "Home → Try it → Room."),
+                    item("Open it", "Home, then Room in the bar at the bottom."),
                     item("Show / hide controls", "Tap anywhere on the screen."),
                     item("Leave", "Exit in the controls, or the back gesture."),
                     item("Status and navigation bars", "Hidden while you're in the room. Swipe from the edge to see them for a moment."),
@@ -634,8 +636,28 @@ object Guides {
                 "Debug",
                 items = listOf(
                     item("FPS counter", "Shows frames per second on the overlay."),
-                    item("Debug page", "Adds a Debug page to Home."),
+                    item("Debug page", "Adds a Debug page to Settings."),
                     item("Debug info on overlay", "Source, levels and beat data on screen."),
+                ),
+            ),
+        ),
+    )
+
+    val settings = Guide(
+        key = "settings",
+        title = "Settings",
+        intro = "Everything that isn't about one single preset.",
+        sections = listOf(
+            GuideSection(
+                "What's here",
+                items = listOf(
+                    item("Look of the app", "Like the phone follows your phone's dark mode. Dark and Day keep one look all the time. This only changes EQV's own pages, not the visuals."),
+                    item("Audio source", "Where EQV listens."),
+                    item("Behavior", "Auto start, hiding, pauses and sync with your headphones."),
+                    item("Haptics", "Vibration on the beat."),
+                    item("Performance", "Frame rate and quality, for smoothness or battery."),
+                    item("Setup", "The permissions EQV needs, and which ones are still missing."),
+                    item("Guides", "Every guide in one list."),
                 ),
             ),
         ),
@@ -672,7 +694,7 @@ object Guides {
     /** The short "what to do here" card at the top of each Create step, by step index. */
     val createTips: List<List<String>> = listOf(
         listOf(
-            "Tap Blank to start from nothing, or any preset to start from it.",
+            "Tap Blank to start empty, or any preset to start from it.",
             "Watch the preview: it changes as soon as you tap.",
             "Press Next when it looks close to what you want.",
             "Need more help? Tap ? at the top for the full guide to every step.",

@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,9 +41,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eqv.visualizer.RuntimeState
 import com.eqv.visualizer.TestInput
@@ -54,7 +54,8 @@ import com.eqv.visualizer.service.VisualizerService
 import com.eqv.visualizer.settings.BuiltInPresets
 import com.eqv.visualizer.settings.PresetOps
 import com.eqv.visualizer.settings.SettingsRepository
-import com.eqv.visualizer.ui.theme.Nothing
+import com.eqv.visualizer.ui.theme.Tone
+import com.eqv.visualizer.ui.theme.candy
 
 /** Live levels for the meters, refreshed every frame from the analysis ring. */
 private data class Meters(val bass: Float = 0f, val mid: Float = 0f, val treble: Float = 0f, val level: Float = 0f, val beat: Float = 0f)
@@ -112,9 +113,9 @@ fun TestLabScreen(go: (Screen) -> Unit) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(active?.name ?: "Custom", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    (BuiltInPresets.groupOf(s.activePresetId) ?: if (active != null) "Mine" else "").uppercase(),
+                    (BuiltInPresets.groupOf(s.activePresetId) ?: if (active != null) "Mine" else ""),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Nothing.Grey,
+                    color = Tone.textDim,
                 )
             }
             GhostButton("›") { repo.update { PresetOps.next(it) } }
@@ -174,14 +175,14 @@ fun TestLabScreen(go: (Screen) -> Unit) {
     }
 }
 
-/** A selectable line: red dot when it's the one playing. */
+/** A selectable line: lit block when it's the one playing. */
 @Composable
 private fun ChoiceLine(title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.padding(end = 14.dp).size(10.dp).clip(CircleShape).background(if (selected) Nothing.Red else Nothing.Line))
+        Box(Modifier.padding(end = 14.dp).size(14.dp).then(if (selected) Modifier.candy(Tone.accent, 5.dp) else Modifier.clip(RoundedCornerShape(5.dp)).background(Tone.line)))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(sub, style = MaterialTheme.typography.bodySmall)
@@ -210,9 +211,9 @@ private fun SeekBar(p: TestPlayback) {
             enabled = p.durationMs > 0,
         )
         Row(Modifier.padding(horizontal = 10.dp)) {
-            Text(mmss((value * dur).toLong()), style = MaterialTheme.typography.labelMedium, color = Nothing.Grey)
+            Text(mmss((value * dur).toLong()), style = MaterialTheme.typography.labelMedium, color = Tone.textDim)
             Spacer(Modifier.weight(1f))
-            Text(if (p.durationMs > 0) mmss(p.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium, color = Nothing.Grey)
+            Text(if (p.durationMs > 0) mmss(p.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium, color = Tone.textDim)
         }
     }
 }
@@ -237,15 +238,15 @@ private fun MetersPanel(modifier: Modifier) {
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(Nothing.Red.copy(alpha = 0.15f + 0.85f * m.beat)))
+            Box(Modifier.size(14.dp).clip(CircleShape).background(Tone.accent.copy(alpha = 0.15f + 0.85f * m.beat)))
             Spacer(Modifier.width(8.dp))
-            Text("BEAT", style = MaterialTheme.typography.labelMedium)
+            Text("Beat", style = MaterialTheme.typography.labelMedium)
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Meter("BASS", m.bass, Nothing.Red, Modifier.weight(1f))
-            Meter("MID", m.mid, Nothing.White, Modifier.weight(1f))
-            Meter("HIGH", m.treble, Nothing.Grey, Modifier.weight(1f))
-            Meter("ALL", m.level, Nothing.RedText, Modifier.weight(1f))
+            Meter("Bass", m.bass, Tone.accent, Modifier.weight(1f))
+            Meter("Mid", m.mid, Color(0xFFFF6A00), Modifier.weight(1f))
+            Meter("High", m.treble, Color(0xFFFFC800), Modifier.weight(1f))
+            Meter("All", m.level, Color(0xFF1F8DFF), Modifier.weight(1f))
         }
     }
 }
@@ -254,12 +255,13 @@ private fun MetersPanel(modifier: Modifier) {
 private fun Meter(label: String, v: Float, color: Color, modifier: Modifier) {
     Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
-            drawRect(Nothing.Surface, Offset.Zero, size)
+            drawRect(Tone.groove, Offset.Zero, size)
             val h = size.height * v.coerceIn(0f, 1f)
             drawRect(color, Offset(0f, size.height - h), Size(size.width, h))
+            drawRect(Color.White.copy(alpha = 0.3f), Offset(size.width * 0.14f, size.height - h), Size(size.width * 0.1f, h))
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Nothing.Grey)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Tone.textDim)
     }
 }
 

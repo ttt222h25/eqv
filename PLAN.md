@@ -1,4 +1,4 @@
-# EQV: system-wide music visualizer for Nothing Phone (3) (Step 0 plan)
+# EQV: system-wide music visualizer for Android (Step 0 plan)
 
 Status: **approved and built**. The phone-only workflow uses GitHub Actions for builds (see README).
 
@@ -72,7 +72,7 @@ settings/  model (one typed @Serializable data class tree), SettingsRepository (
 - The ongoing notification and the tile show on/off plus a preset switcher (no media controls). That notification *is* the required FGS notification, so it costs nothing extra.
 
 ## 4. Risks (ranked)
-1. **Visualizer API quirks on Nothing OS.** Zeros during offloaded playback, volume-dependent levels, or background gating. → Phase 2 debug panel shows the raw source and level; the watchdog falls back to mic; fix found on device.
+1. **Visualizer API quirks on some phones.** Zeros during offloaded playback, volume-dependent levels, or background gating. → Phase 2 debug panel shows the raw source and level; the watchdog falls back to mic; fix found on device.
 2. **Fullscreen detection** relies on insets behavior that varies by OEM. → Verify in Phase 6; the app list is the fallback.
 3. **0.8 alpha cap** makes visuals less punchy than an unrestricted overlay. → Additive blending and contrast tuning. The accessibility mode is an opt-in idea.
 4. **Battery:** a full-screen translucent layer at 60 fps. → FPS cap, idle teardown, quality setting; measured in Phase 7.

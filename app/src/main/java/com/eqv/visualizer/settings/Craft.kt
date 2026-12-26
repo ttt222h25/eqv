@@ -18,14 +18,14 @@ object Craft {
     data class Palette(val name: String, val mode: ColorMode, val c0: Int, val c1: Int, val c2: Int, val rainbowSpeed: Float = 0.12f)
 
     val palettes: List<Palette> = listOf(
-        Palette("Nothing", ColorMode.GRADIENT, NothingColors.RED, NothingColors.WHITE, NothingColors.RED_DEEP),
-        Palette("Mono", ColorMode.SOLID, NothingColors.WHITE, NothingColors.GREY, NothingColors.WHITE),
-        Palette("Album art", ColorMode.ALBUM, NothingColors.RED, NothingColors.WHITE, NothingColors.RED_DEEP),
-        Palette("Rainbow", ColorMode.RAINBOW, NothingColors.RED, NothingColors.WHITE, NothingColors.RED_DEEP, rainbowSpeed = 0.15f),
+        Palette("Red & white", ColorMode.GRADIENT, BaseColors.RED, BaseColors.WHITE, BaseColors.RED_DEEP),
+        Palette("Mono", ColorMode.SOLID, BaseColors.WHITE, BaseColors.GREY, BaseColors.WHITE),
+        Palette("Album art", ColorMode.ALBUM, BaseColors.RED, BaseColors.WHITE, BaseColors.RED_DEEP),
+        Palette("Rainbow", ColorMode.RAINBOW, BaseColors.RED, BaseColors.WHITE, BaseColors.RED_DEEP, rainbowSpeed = 0.15f),
         Palette("Sunset", ColorMode.GRADIENT, 0xFFFF6A1A.toInt(), 0xFFFF2BD6.toInt(), 0xFFFFE14D.toInt()),
         Palette("Ocean", ColorMode.GRADIENT, 0xFF22E5FF.toInt(), 0xFF1E6BFF.toInt(), 0xFF14C8B4.toInt()),
         Palette("Neon", ColorMode.GRADIENT, 0xFF22E5FF.toInt(), 0xFFFF2BD6.toInt(), 0xFF8E44FF.toInt()),
-        Palette("Lava", ColorMode.BANDS, NothingColors.RED, 0xFFFF6A1A.toInt(), 0xFFFFE14D.toInt()),
+        Palette("Lava", ColorMode.BANDS, BaseColors.RED, 0xFFFF6A1A.toInt(), 0xFFFFE14D.toInt()),
         Palette("Aurora", ColorMode.BANDS, 0xFF3DFF9A.toInt(), 0xFF14C8B4.toInt(), 0xFF8E44FF.toInt()),
         Palette("Candy", ColorMode.GRADIENT, 0xFFFF6FB5.toInt(), 0xFF22E5FF.toInt(), 0xFFFFE14D.toInt()),
     )

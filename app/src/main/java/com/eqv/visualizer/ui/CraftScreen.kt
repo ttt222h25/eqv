@@ -62,7 +62,8 @@ import com.eqv.visualizer.settings.RadialStyle
 import com.eqv.visualizer.settings.SettingsJson
 import com.eqv.visualizer.settings.SettingsRepository
 import com.eqv.visualizer.settings.WaveStyle
-import com.eqv.visualizer.ui.theme.Nothing
+import com.eqv.visualizer.ui.theme.Tone
+import com.eqv.visualizer.ui.theme.candy
 import kotlin.math.roundToInt
 
 private enum class CraftStep(val title: String) {
@@ -124,7 +125,7 @@ fun CraftScreen(onDone: () -> Unit) {
             Spacer(Modifier.height(24.dp))
         }
         Row(
-            Modifier.fillMaxWidth().background(Nothing.Black).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GhostButton(if (step == 0) "Cancel" else "Back") { if (step > 0) step-- else onDone() }
@@ -147,15 +148,15 @@ private fun StepHeader(step: Int, count: Int, title: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             for (i in 0 until count) {
                 Box(
-                    Modifier.padding(end = 6.dp).size(if (i == step) 10.dp else 8.dp).clip(CircleShape)
-                        .background(if (i <= step) (if (i == step) Nothing.Red else Nothing.White) else Nothing.Line),
+                    Modifier.padding(end = 6.dp).size(if (i == step) 26.dp else 12.dp, 12.dp)
+                        .then(if (i == step) Modifier.candy(Tone.accent, 5.dp) else Modifier.clip(RoundedCornerShape(5.dp)).background(if (i < step) Tone.textDim else Tone.line)),
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Text("STEP ${step + 1} OF $count", style = MaterialTheme.typography.labelMedium, color = Nothing.Grey)
+            Text("Step ${step + 1} of $count", style = MaterialTheme.typography.labelMedium, color = Tone.textDim)
         }
         Spacer(Modifier.height(6.dp))
-        Text(title.uppercase(), style = MaterialTheme.typography.headlineSmall)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -296,8 +297,8 @@ private fun ColorStep(look: Look, edit: ((Look) -> Look) -> Unit) {
 private fun PaletteChip(p: Craft.Palette, selected: Boolean, onClick: () -> Unit) {
     Column(
         Modifier.clip(SwatchShape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Nothing.White else Nothing.Line, SwatchShape)
-            .background(Nothing.Surface)
+            .border(if (selected) 2.dp else 1.dp, if (selected) Tone.text else Tone.line, SwatchShape)
+            .background(Tone.groove)
             .clickable(onClick = onClick)
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -311,7 +312,7 @@ private fun PaletteChip(p: Craft.Palette, selected: Boolean, onClick: () -> Unit
             for (c in swatches) Box(Modifier.size(width = 18.dp, height = 22.dp).background(Color(c)))
         }
         Spacer(Modifier.height(6.dp))
-        Text(p.name.uppercase(), style = MaterialTheme.typography.labelSmall, color = if (selected) Nothing.White else Nothing.Grey)
+        Text(p.name, style = MaterialTheme.typography.labelSmall, color = if (selected) Tone.text else Tone.textDim)
     }
 }
 
@@ -383,11 +384,11 @@ private fun SaveStep(look: Look, name: String, onName: (String) -> Unit) {
         label = { Text("Preset name") },
         placeholder = { Text("My preset") },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Nothing.White,
-            unfocusedBorderColor = Nothing.Line,
-            focusedLabelColor = Nothing.White,
-            unfocusedLabelColor = Nothing.Grey,
-            cursorColor = Nothing.Red,
+            focusedBorderColor = Tone.text,
+            unfocusedBorderColor = Tone.line,
+            focusedLabelColor = Tone.text,
+            unfocusedLabelColor = Tone.textDim,
+            cursorColor = Tone.accent,
         ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     )
@@ -401,13 +402,13 @@ private fun SaveStep(look: Look, name: String, onName: (String) -> Unit) {
             SummaryLine("Filter", if (look.filter.enabled) filterLabel(look.filter.style) else "None")
         }
     }
-    Hint("Saved presets appear under \"Mine\" on the home screen. Later tweaks save into it automatically.")
+    Hint("Saved presets join your glass sleeves on Home and sit under \"My presets\". Later tweaks save into it automatically.")
 }
 
 @Composable
 private fun SummaryLine(label: String, value: String) {
     Row {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = Nothing.Grey, modifier = Modifier.width(76.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Tone.textDim, modifier = Modifier.width(76.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }

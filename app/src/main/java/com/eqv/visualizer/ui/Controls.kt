@@ -2,13 +2,14 @@ package com.eqv.visualizer.ui
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,20 +21,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,37 +48,42 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import com.eqv.visualizer.settings.BaseColors
 import com.eqv.visualizer.settings.ColorMode
 import com.eqv.visualizer.settings.ColorSpec
-import com.eqv.visualizer.settings.NothingColors
-import com.eqv.visualizer.ui.theme.Nothing
+import com.eqv.visualizer.ui.theme.Tone
+import com.eqv.visualizer.ui.theme.candy
+import com.eqv.visualizer.ui.theme.glass
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
-/** Small grey caps label above a [Group]. */
+/** Small label above a [Group]. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(),
+        text,
         style = MaterialTheme.typography.labelMedium,
-        color = Nothing.Grey,
+        color = Tone.textDim,
         modifier = modifier.padding(start = 28.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
     )
 }
@@ -94,15 +100,12 @@ fun Group(title: String? = null, modifier: Modifier = Modifier, content: @Compos
             Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .clip(GroupShape)
-                .background(Nothing.Surface)
-                .padding(vertical = 6.dp),
+                .glass(28.dp)
+                .padding(vertical = 8.dp),
             content = content,
         )
     }
 }
-
-val GroupShape = RoundedCornerShape(24.dp)
 
 /** Grey explanation text. Inside a [Group] it lines up with the rows; outside, with the cards. */
 @Composable
@@ -119,7 +122,7 @@ fun SwitchRow(label: String, checked: Boolean, sub: String? = null, onChange: (B
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { onChange(!checked) }
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -127,21 +130,23 @@ fun SwitchRow(label: String, checked: Boolean, sub: String? = null, onChange: (B
             Text(label, style = MaterialTheme.typography.bodyLarge)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Nothing.White,
-                checkedTrackColor = Nothing.Red,
-                uncheckedThumbColor = Nothing.Grey,
-                uncheckedTrackColor = Nothing.SurfaceHigh,
-                uncheckedBorderColor = Nothing.Line,
-            ),
-        )
+        EqvSwitch(checked)
     }
 }
 
-/** Slider with a monospace value readout. [steps] like Material's. */
+/** The switch itself (its row handles the tap): a groove with a glass block that slides over. */
+@Composable
+private fun EqvSwitch(on: Boolean) {
+    val t by animateFloatAsState(if (on) 1f else 0f, label = "switch")
+    Box(
+        Modifier.size(54.dp, 32.dp).then(if (on) Modifier.candy(Tone.accent, 13.dp) else Modifier.clip(RoundedCornerShape(13.dp)).background(Tone.groove).border(1.2.dp, Tone.line, RoundedCornerShape(13.dp))),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.offset { IntOffset((4.dp + 22.dp * t).roundToPx(), 0) }.size(24.dp).clip(RoundedCornerShape(9.dp)).background(if (on || !Tone.dark) Color.White else Tone.textFaint))
+    }
+}
+
+/** Slider with its label and value on top. [steps] like Material's. */
 @Composable
 fun SliderRow(
     label: String,
@@ -154,16 +159,15 @@ fun SliderRow(
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(format(value), style = MaterialTheme.typography.labelLarge, color = Nothing.Grey)
+            Text(format(value), style = MaterialTheme.typography.labelLarge, color = Tone.textDim)
         }
-        // The slider keeps 10 dp of room for its thumb, so its track lines up with the label.
-        EqvSlider(value, range, onChange, Modifier.padding(horizontal = 8.dp), steps = steps)
+        EqvSlider(value, range, onChange, Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), steps = steps)
     }
 }
 
 /**
- * Slim slider: a thin track, the filled part in red, a round white thumb. Tap or drag anywhere
- * on it. [steps] works like Material's (number of stops between the ends).
+ * Chunky slider: a groove that fills with candy glass, with a white block as the thumb. Tap or
+ * drag anywhere on it. [steps] works like Material's (number of stops between the ends).
  */
 @Composable
 fun EqvSlider(
@@ -216,17 +220,30 @@ fun EqvSlider(
             ),
     ) {
         val pad = SliderPad.toPx()
-        val y = size.height / 2f
-        val track = 3.dp.toPx()
         val x = pad + fraction * (size.width - 2 * pad)
-        drawLine(Nothing.Line, Offset(pad, y), Offset(size.width - pad, y), track, StrokeCap.Round)
-        drawLine(if (enabled) Nothing.Red else Nothing.DimGrey, Offset(pad, y), Offset(x, y), track, StrokeCap.Round)
-        drawCircle(if (enabled) Nothing.White else Nothing.Grey, 9.dp.toPx(), Offset(x, y))
+        val r = CornerRadius(13.dp.toPx())
+        val w = 1.2.dp.toPx()
+        drawRoundRect(Tone.groove, cornerRadius = r)
+        drawRoundRect(Brush.verticalGradient(listOf(Tone.line, Color.Transparent)), Offset(w / 2, w / 2), Size(size.width - w, size.height - w), r, style = Stroke(w))
+        val filled = Size(x + pad, size.height)
+        val fill = if (enabled) Tone.accent else Tone.textFaint
+        drawRoundRect(fill, size = filled, cornerRadius = r)
+        drawRoundRect(
+            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.34f), 0.55f to Color.Transparent, 0.78f to Color.Transparent, 1f to Color.White.copy(alpha = 0.34f)),
+            size = filled, cornerRadius = r,
+        )
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.1f))),
+            Offset(w / 2, w / 2), Size(filled.width - w, filled.height - w), r, style = Stroke(w),
+        )
+        val t = size.height - 10.dp.toPx()
+        drawRoundRect(Color(0x40400020), Offset(x - t / 2, 6.5.dp.toPx()), Size(t, t), CornerRadius(9.dp.toPx()))
+        drawRoundRect(if (enabled) Color.White else Tone.textDim, Offset(x - t / 2, 5.dp.toPx()), Size(t, t), CornerRadius(9.dp.toPx()))
     }
 }
 
-/** Room at both ends so the thumb never gets clipped. */
-private val SliderPad = 10.dp
+/** Half the thumb plus its margin, so it always sits inside the groove. */
+private val SliderPad = 18.dp
 
 @Composable
 fun IntSliderRow(label: String, value: Int, range: IntRange, suffix: String = "", step: Int = 1, onChange: (Int) -> Unit) {
@@ -254,20 +271,16 @@ fun <T> ChoiceRow(label: String?, options: List<T>, selected: T, name: (T) -> St
 
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(15.dp)
     Box(
         Modifier
             .clip(shape)
-            .background(if (selected) Nothing.White else Color.Transparent)
-            .border(1.dp, if (selected) Nothing.White else Nothing.Line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .background(if (selected) Tone.picked else Tone.groove)
+            .border(1.2.dp, if (selected) Tone.rim else Color.Transparent, shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
-        Text(
-            text.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) Nothing.Black else Nothing.White,
-        )
+        Text(text, style = MaterialTheme.typography.labelMedium, color = if (selected) Tone.text else Tone.textDim)
     }
 }
 
@@ -275,14 +288,14 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun RadioRow(title: String, sub: String?, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (selected) Nothing.Red else Nothing.Line, CircleShape),
+            Modifier.size(24.dp).clip(RoundedCornerShape(9.dp)).background(Tone.groove).border(1.5.dp, if (selected) Tone.accent else Tone.line, RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(Nothing.Red))
+            if (selected) Box(Modifier.size(14.dp).candy(Tone.accent, 5.dp))
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -306,10 +319,10 @@ fun NavRow(title: String, sub: String? = null, trailing: String = "›", value: 
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall)
         }
         if (value != null) {
-            Text(value, style = MaterialTheme.typography.labelLarge, color = Nothing.Grey, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.labelLarge, color = Tone.textDim, maxLines = 1)
             Spacer(Modifier.width(10.dp))
         }
-        Text(trailing, style = MaterialTheme.typography.titleMedium, color = Nothing.DimGrey)
+        Text(trailing, style = MaterialTheme.typography.titleMedium, color = Tone.textFaint)
     }
 }
 
@@ -319,8 +332,7 @@ fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .fillMaxWidth()
-            .clip(GroupShape)
-            .background(Nothing.Surface),
+            .glass(28.dp),
     ) { content() }
 }
 
@@ -368,9 +380,9 @@ fun ColorRow(label: String, color: Int, onChange: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(hex(color), style = MaterialTheme.typography.labelLarge, color = Nothing.Grey)
+        Text(hex(color), style = MaterialTheme.typography.labelLarge, color = Tone.textDim)
         Spacer(Modifier.width(12.dp))
-        Box(Modifier.size(28.dp).clip(CircleShape).background(Color(color)).border(1.dp, Nothing.Line, CircleShape))
+        Box(Modifier.size(34.dp).candy(Color(color), 12.dp).border(1.dp, Tone.line, RoundedCornerShape(12.dp)))
     }
     if (open) ColorPickerDialog(color, onDismiss = { open = false }) {
         onChange(it)
@@ -381,8 +393,8 @@ fun ColorRow(label: String, color: Int, onChange: (Int) -> Unit) {
 fun hex(c: Int) = "#%06X".format(c and 0xFFFFFF)
 
 private val swatches = listOf(
-    NothingColors.RED, NothingColors.WHITE, 0xFFFF5A1F.toInt(), 0xFFFFC400.toInt(), 0xFF39FF88.toInt(),
-    0xFF00E5FF.toInt(), 0xFF2F6BFF.toInt(), 0xFF9D4DFF.toInt(), 0xFFFF3EA5.toInt(), NothingColors.RED_DEEP,
+    0xFFF5006F.toInt(), BaseColors.WHITE, 0xFFFF1F1F.toInt(), 0xFFFF6A00.toInt(), 0xFFFFC400.toInt(), 0xFF39FF88.toInt(),
+    0xFF00E5FF.toInt(), 0xFF2F6BFF.toInt(), 0xFF9D4DFF.toInt(),
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -402,17 +414,17 @@ fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Nothing.Surface,
+        containerColor = Tone.surface,
         title = { Text("Pick color", style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column {
-                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp)).background(Color(current)))
+                Box(Modifier.fillMaxWidth().height(52.dp).candy(Color(current), 18.dp))
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (c in swatches) {
                         Box(
-                            Modifier.size(30.dp).clip(CircleShape).background(Color(c))
-                                .border(1.dp, Nothing.Line, CircleShape).clickable { setFrom(c) },
+                            Modifier.size(34.dp).candy(Color(c), 12.dp)
+                                .border(1.dp, Tone.line, RoundedCornerShape(12.dp)).clickable { setFrom(c) },
                         )
                     }
                 }
@@ -440,8 +452,8 @@ fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(current) }) { Text("USE", color = Nothing.RedText) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL", color = Nothing.Grey) } },
+        confirmButton = { TextButton(onClick = { onPick(current) }) { Text("Use", style = MaterialTheme.typography.labelLarge, color = Tone.accentText) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", style = MaterialTheme.typography.labelLarge, color = Tone.textDim) } },
     )
 }
 
@@ -449,7 +461,7 @@ fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit
 private fun PickerSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(84.dp))
-        EqvSlider(value, range, onChange, Modifier.weight(1f))
+        EqvSlider(value, range, onChange, Modifier.weight(1f).padding(vertical = 5.dp))
     }
 }
 
@@ -490,7 +502,7 @@ fun AppPickerDialog(title: String, selected: List<String>, onDismiss: () -> Unit
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Nothing.Surface,
+        containerColor = Tone.surface,
         title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column {
@@ -518,7 +530,7 @@ fun AppPickerDialog(title: String, selected: List<String>, onDismiss: () -> Unit
                                 Checkbox(
                                     checked = on,
                                     onCheckedChange = { chosen = if (on) chosen - app.pkg else chosen + app.pkg },
-                                    colors = CheckboxDefaults.colors(checkedColor = Nothing.Red, checkmarkColor = Nothing.White),
+                                    colors = CheckboxDefaults.colors(checkedColor = Tone.accent, checkmarkColor = Color.White),
                                 )
                             }
                         }
@@ -526,8 +538,8 @@ fun AppPickerDialog(title: String, selected: List<String>, onDismiss: () -> Unit
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(chosen.toList()) }) { Text("DONE", color = Nothing.RedText) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL", color = Nothing.Grey) } },
+        confirmButton = { TextButton(onClick = { onDone(chosen.toList()) }) { Text("Done", style = MaterialTheme.typography.labelLarge, color = Tone.accentText) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", style = MaterialTheme.typography.labelLarge, color = Tone.textDim) } },
     )
 }
 
@@ -548,31 +560,29 @@ fun AppListRow(label: String, packages: List<String>, onClick: () -> Unit) {
 
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
     Box(
         modifier
-            .clip(shape)
-            .background(if (enabled) Nothing.Red else Nothing.SurfaceHigh)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .then(if (enabled) Modifier.candy(Tone.accent, 19.dp) else Modifier.clip(RoundedCornerShape(19.dp)).background(Tone.groove))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 50.dp)
+            .padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Nothing.White, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = if (enabled) Color.White else Tone.textDim, maxLines = 1)
     }
 }
 
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
     Box(
         modifier
-            .clip(shape)
-            .border(1.dp, Nothing.Line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .glass(16.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = Nothing.White)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Tone.text, maxLines = 1)
     }
 }
 

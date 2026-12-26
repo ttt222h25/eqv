@@ -142,7 +142,7 @@ class DebugHud {
         typeface = Typeface.MONOSPACE
     }
     private val bg = Paint().apply { color = 0xB0000000.toInt() }
-    private val bar = Paint().apply { color = 0xFFD71921.toInt() }
+    private val bar = Paint().apply { color = 0xFFF5006F.toInt() }
     private val beat = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val sb = StringBuilder(64)
 

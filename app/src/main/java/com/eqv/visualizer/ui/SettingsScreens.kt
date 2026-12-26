@@ -106,10 +106,22 @@ private fun pretty(e: Enum<*>) = e.name.lowercase().replace('_', ' ').replaceFir
 private enum class LayerTab(val label: String) { EDGE("Edge"), BARS("Bars"), RADIAL("Ring"), WAVE("Wave"), PULSE("Pulse") }
 
 @Composable
-fun LayersScreen() {
+fun LayersScreen(go: (Screen) -> Unit) {
     val (s, repo) = rememberSettings()
-    var tab by rememberSaveable { mutableStateOf(LayerTab.EDGE) }
     val look = s.look
+    // Opens on the preset's main shape, the same one its sleeve shows.
+    var tab by rememberSaveable {
+        mutableStateOf(
+            when {
+                look.radial.enabled -> LayerTab.RADIAL
+                look.wave.enabled -> LayerTab.WAVE
+                look.bars.enabled -> LayerTab.BARS
+                look.edge.enabled -> LayerTab.EDGE
+                look.pulse.enabled -> LayerTab.PULSE
+                else -> LayerTab.EDGE
+            },
+        )
+    }
     fun edit(t: (Look) -> Look) = repo.updateLook(t)
 
     Column(Modifier.fillMaxSize()) {
@@ -121,7 +133,7 @@ fun LayersScreen() {
                 LayerTab.WAVE -> look.wave.enabled
                 LayerTab.PULSE -> look.pulse.enabled
             }
-            t.label + if (on) " ●" else ""
+            t.label + if (on) " •" else ""
         }) { tab = it }
         ScrollColumn {
             when (tab) {
@@ -323,6 +335,12 @@ fun LayersScreen() {
                         }
                     }
                 }
+            }
+            Group("More for this preset") {
+                NavRow("Filter", "Old TV, film and other screen effects", value = if (look.filter.enabled) filterLabel(look.filter.style) else "Off") { go(Screen.FILTER) }
+                NavRow("Motion", "How the shapes move") { go(Screen.MOTION) }
+                NavRow("Beat", "How beats are found") { go(Screen.BEAT) }
+                NavRow("Shake", value = if (look.thump.enabled) "On" else "Off") { go(Screen.THUMP) }
             }
         }
     }
@@ -624,7 +642,7 @@ fun PerformanceScreen() {
         }
         Group("Debug") {
             SwitchRow("FPS counter", p.showFps) { v -> edit { it.copy(showFps = v) } }
-            SwitchRow("Debug page", s.debug.showPanel, "Adds Debug to the home screen") { v -> repo.update { it.copy(debug = it.debug.copy(showPanel = v)) } }
+            SwitchRow("Debug page", s.debug.showPanel, "Adds Debug to Settings") { v -> repo.update { it.copy(debug = it.debug.copy(showPanel = v)) } }
             SwitchRow("Debug info on overlay", s.debug.overlayDebug) { v -> repo.update { it.copy(debug = it.debug.copy(overlayDebug = v)) } }
         }
     }

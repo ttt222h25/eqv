@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppSettings(
     val enabled: Boolean = false,
-    val look: Look = Look(),
+    val look: Look = BuiltInPresets.defaultLook,
     val activePresetId: String = BuiltInPresets.DEFAULT_ID,
     val userPresets: List<Preset> = emptyList(),
     /** Your edits to built-in presets, by preset id (built-ins themselves are code, read-only). */
@@ -32,7 +32,13 @@ data class AppSettings(
     val guidesSeen: Set<String> = emptySet(),
     /** Coach cards at the top of each Create step. */
     val craftTips: Boolean = true,
+    /** Colors of the app's own screens (the visuals are not affected). */
+    val theme: ThemeMode = ThemeMode.AUTO,
 )
+
+/** AUTO follows the phone's own dark mode. */
+@Serializable
+enum class ThemeMode { AUTO, DARK, DAY }
 
 /**
  * The room: the visuals full screen on a plain background you pick (chroma green for keying
@@ -169,9 +175,9 @@ enum class ColorMode { SOLID, GRADIENT, RAINBOW, ALBUM, BANDS }
 @Serializable
 data class ColorSpec(
     val mode: ColorMode = ColorMode.SOLID,
-    val primary: Int = NothingColors.RED,
-    val secondary: Int = NothingColors.WHITE,
-    val tertiary: Int = NothingColors.RED_DEEP,
+    val primary: Int = BaseColors.RED,
+    val secondary: Int = BaseColors.WHITE,
+    val tertiary: Int = BaseColors.RED_DEEP,
     val rainbowSpeed: Float = 0.08f,
     /** Bloom/glow amount 0..1 (blur radius and glow-pass opacity). */
     val glow: Float = 0.5f,
@@ -179,7 +185,8 @@ data class ColorSpec(
     val opacity: Float = 1f,
 )
 
-object NothingColors {
+/** Starting colors of a fresh layer. Values are stable: saved presets and imports rely on them. */
+object BaseColors {
     const val RED: Int = 0xFFD71921.toInt()
     const val RED_DEEP: Int = 0xFF7A0A10.toInt()
     const val WHITE: Int = 0xFFFFFFFF.toInt()
@@ -267,7 +274,14 @@ data class EdgeLayer(
 enum class BarsPosition { BOTTOM, TOP, TOP_AND_BOTTOM, SIDES }
 
 @Serializable
-enum class BarsStyle { ROUNDED, BLOCKS, DOTS, LINE }
+enum class BarsStyle {
+    ROUNDED,
+    BLOCKS,
+    DOTS,
+    LINE,
+    /** See-through colored glass with a bright core. */
+    GLASS,
+}
 
 @Serializable
 data class BarsLayer(
@@ -348,7 +362,7 @@ data class WaveLayer(
     val enabled: Boolean = false,
     val style: WaveStyle = WaveStyle.LINE,
     val source: WaveSourceKind = WaveSourceKind.SPECTRUM,
-    val color: ColorSpec = ColorSpec(mode = ColorMode.SOLID, primary = NothingColors.WHITE, glow = 0.6f),
+    val color: ColorSpec = ColorSpec(mode = ColorMode.SOLID, primary = BaseColors.WHITE, glow = 0.6f),
     /** Vertical position as fraction of the screen height. */
     val positionY: Float = 0.85f,
     /** Amplitude as fraction of the screen height. */
@@ -423,7 +437,7 @@ data class FilterLayer(
     val vignette: Float = 0f,
     /** Rounded tube edge shadow + glass highlight (fakes CRT curvature). */
     val bezel: Float = 0f,
-    val tint: Int = NothingColors.WHITE,
+    val tint: Int = BaseColors.WHITE,
     /** Color wash strength (it lightens dark areas too, so keep it low). */
     val tintAmount: Float = 0f,
     val grain: Float = 0f,
