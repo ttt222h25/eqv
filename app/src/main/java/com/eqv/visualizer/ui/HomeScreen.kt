@@ -148,7 +148,7 @@ fun HomeScreen(go: (Screen) -> Unit, onHelp: () -> Unit) {
 
     val top = media.top
     val status = when {
-        top != null && top.playing -> listOfNotNull(top.title, top.artist).joinToString(" · ").ifBlank { top.packageName }
+        service.mode != ServiceMode.OFF && service.pausedReason == null && top != null && top.playing -> listOfNotNull(top.title, top.artist).joinToString(" · ").ifBlank { top.packageName }
         else -> statusLine(service.mode, service.pausedReason, s.behavior.autoStart)
     }
 
@@ -294,7 +294,7 @@ private fun PowerButton(b: Backdrop, on: Boolean, status: String, onClick: () ->
                 stateDescription = status
             },
         contentAlignment = Alignment.Center,
-    ) { PowerIcon(if (on) Color.White else Tone.accentText) }
+    ) { PowerIcon(if (on) Color.White else Tone.text) }
 }
 
 @Composable

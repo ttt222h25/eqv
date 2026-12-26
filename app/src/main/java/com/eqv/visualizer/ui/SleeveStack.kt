@@ -106,8 +106,9 @@ fun SleeveStack(
     val open by rememberUpdatedState(onOpen)
 
     suspend fun settle(target: Int) {
-        pos.animateTo(target.toFloat(), spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+        // Picked before the animation, so Edit right after a swipe opens the new one.
         pick(Math.floorMod(target, count))
+        pos.animateTo(target.toFloat(), spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
     }
 
     // Switched from somewhere else (notification, tile, presets page): bring that one forward.
@@ -141,6 +142,9 @@ fun SleeveStack(
         return StackLayout(Offset(w / 2f + 42f * unit, size.height - bottom - 118f * unit), unit)
     }
 
+    // The gesture below outlives layout changes (rotation, a card going away): always ask for the latest.
+    val place by rememberUpdatedState { d: Density, size: Size -> d.layout(size) }
+
     Canvas(
         modifier
             .semantics {
@@ -165,7 +169,7 @@ fun SleeveStack(
                     if (slop == null) {
                         // Lifted without moving: a tap on whichever sleeve is there.
                         if (currentEvent.changes.none { it.pressed }) {
-                            val l = layout(Size(size.width.toFloat(), size.height.toFloat()))
+                            val l = place(this, Size(size.width.toFloat(), size.height.toFloat()))
                             val base = from.roundToInt()
                             val hit = (0..BEHIND).firstOrNull { d ->
                                 val c = l.center(d.toFloat(), 0f)

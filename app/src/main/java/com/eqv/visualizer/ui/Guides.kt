@@ -71,7 +71,7 @@ object Guides {
             GuideSection(
                 "What's on this page",
                 items = listOf(
-                    item("Glass sleeves", "One per preset. The shape inside is its main visual and the glass has its color. Tap one further back to bring it forward."),
+                    item("Glass sleeves", "One per preset. The shape inside is its main visual. The glass usually has its main color; neighbors that look alike get a different one, so you can tell them apart. Tap one further back to bring it forward."),
                     item("Power button", "The main on/off switch. The line under EQV says what it's doing: the song that's playing, Armed (waiting for music), or why it's hidden or paused."),
                     item("Preset panel", "The name of the front preset and what's in it. \"Edited\" means you changed it: edits save by themselves, and the presets page can reset a built-in one. The four squares open the list of all presets."),
                     item("Edit", "The shapes (edge, bars, ring, wave, pulse) with a live preview, plus Filter, Motion, Beat and Shake at the bottom of that page."),
