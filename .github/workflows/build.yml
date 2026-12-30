@@ -20,6 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Build 31 was made on a PC and never ran here, so builds are one ahead of the run number.
+      # Android refuses an update with a lower number.
+      - name: Build number
+        run: echo "EQV_BUILD=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,17 +42,17 @@ jobs:
         run: |
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk out/eqv.apk
-          cp out/eqv.apk "out/eqv-${{ github.run_number }}.apk"
+          cp out/eqv.apk "out/eqv-${{ env.EQV_BUILD }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: eqv-${{ github.run_number }}
+          name: eqv-${{ env.EQV_BUILD }}
           path: out/eqv.apk
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-reports-${{ github.run_number }}
+          name: test-reports-${{ env.EQV_BUILD }}
           path: app/build/reports/tests/
           if-no-files-found: ignore
 
@@ -59,11 +64,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest out/eqv.apk "out/eqv-${{ github.run_number }}.apk" \
+          gh release create latest out/eqv.apk "out/eqv-${{ env.EQV_BUILD }}.apk" \
             --prerelease \
             --target "${{ github.sha }}" \
-            --title "EQV build ${{ github.run_number }}" \
-            --notes "Debug build ${{ github.run_number }} from ${{ github.sha }}. Install eqv.apk on the phone; it updates in place over earlier builds."
+            --title "EQV build ${{ env.EQV_BUILD }}" \
+            --notes "Debug build ${{ env.EQV_BUILD }} from ${{ github.sha }}. Install eqv.apk on the phone; it updates in place over earlier builds."
 
       # Branch builds get their own fixed link ("preview") so they can be tried on the phone
       # without touching the "latest" release that main publishes.
@@ -76,8 +81,8 @@ jobs:
           gh release create preview out/eqv.apk \
             --prerelease \
             --target "${{ github.sha }}" \
-            --title "EQV preview (${{ github.ref_name }}) build ${{ github.run_number }}" \
-            --notes "Branch ${{ github.ref_name }}, build ${{ github.run_number }}, commit ${{ github.sha }}."
+            --title "EQV preview (${{ github.ref_name }}) build ${{ env.EQV_BUILD }}" \
+            --notes "Branch ${{ github.ref_name }}, build ${{ env.EQV_BUILD }}, commit ${{ github.sha }}."
 
       # Screenshots of every screen and every preset's overlay (Robolectric), published to the
       # "screens" pre-release so they can be reviewed without a phone. Never blocks the APK.
@@ -108,7 +113,7 @@ jobs:
           gh release create screens shots/*.png shots/test-results.zip $(ls shots/*.txt 2>/dev/null) \
             --prerelease \
             --target "${{ github.sha }}" \
-            --title "Screenshots ${{ github.run_number }}" \
+            --title "Screenshots ${{ env.EQV_BUILD }}" \
             --notes "Rendered by CI from ${{ github.sha }} (overlay: ${{ steps.shots.outcome }}, app: ${{ steps.uishots.outcome }})." || \
           gh release create screens shots/test-results.zip --prerelease --target "${{ github.sha }}" \
-            --title "Screenshots ${{ github.run_number }} (none)" --notes "Screenshot step: ${{ steps.shots.outcome }}"
+            --title "Screenshots ${{ env.EQV_BUILD }} (none)" --notes "Screenshot step: ${{ steps.shots.outcome }}"

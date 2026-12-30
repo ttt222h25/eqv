@@ -8,7 +8,7 @@ plugins {
 }
 
 // CI passes the run number so every build installs over the previous one.
-val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+val buildNumber = (System.getenv("EQV_BUILD") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.eqv.visualizer"
