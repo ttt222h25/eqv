@@ -1,5 +1,6 @@
 package com.eqv.visualizer.ui
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -127,7 +129,8 @@ fun App(start: Screen = Screen.HOME) {
     val guide = Guides.forScreen(screen)
     BoxWithConstraints(Modifier.fillMaxSize().pageBackground().systemBarsPadding().imePadding()) {
         // The preview is what these pages are about: as big as leaves room for the controls.
-        val wide = maxWidth > maxHeight
+        // Not from the size: an open keyboard makes an upright phone wider than tall.
+        val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
         val previewHeight = maxHeight * 0.42f
         Row(Modifier.fillMaxSize()) {
             if (wide && screen.preview) LivePreviewBeside(Modifier.weight(0.7f).fillMaxHeight())

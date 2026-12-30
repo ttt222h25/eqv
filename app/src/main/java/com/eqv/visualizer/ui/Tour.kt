@@ -1,6 +1,7 @@
 package com.eqv.visualizer.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.media.AudioManager
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -286,7 +288,8 @@ fun TourPage(tour: Tour, s: AppSettings) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().pageBackground().systemBarsPadding().imePadding()) {
-        val wide = maxWidth > maxHeight
+        // Not from the size: an open keyboard makes an upright phone wider than tall.
+        val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
         val most = maxHeight * if (wide) 1f else 0.48f
         val preview: @Composable (Modifier) -> Unit = { m ->
             Column(m, Arrangement.Center, Alignment.CenterHorizontally) {
@@ -390,14 +393,16 @@ private fun ShapeQuestion(tour: Tour, look: Look) {
         Triple("Edge glow", look.edge.enabled) { l, v -> l.copy(edge = l.edge.copy(enabled = v)) },
         Triple("Beat ring", pulse) { l, v -> l.copy(pulse = l.pulse.copy(enabled = v, style = PulseStyle.RING)) },
     )
-    val count = shapes.count { it.second }
+    // Beat ring only shows on beats, so it can't be the only one.
+    val steady = shapes.dropLast(1).count { it.second }
     Choices {
         for ((label, on, set) in shapes) {
             // The last one stays: an empty EQV shows nothing.
+            val last = on && steady == 1 && label != "Beat ring"
             Box(
                 Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Tone.picked else Tone.groove)
                     .border(1.2.dp, if (on) Tone.rim else Color.Transparent, RoundedCornerShape(18.dp))
-                    .toggleable(on, enabled = !on || count > 1, role = Role.Checkbox) { v -> tour.edit { set(it, v) } }
+                    .toggleable(on, enabled = !last, role = Role.Checkbox) { v -> tour.edit { set(it, v) } }
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = MaterialTheme.typography.titleMedium, color = if (on) Tone.text else Tone.textDim) }

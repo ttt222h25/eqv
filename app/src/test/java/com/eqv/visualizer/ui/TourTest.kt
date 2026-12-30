@@ -141,9 +141,14 @@ class TourTest {
         assertTrue(now.look.bars.enabled)
         tap("Edge glow")
         assertFalse(now.look.edge.enabled)
-        // The last shape can't be removed.
+        // The last shape can't be removed, and Beat ring alone would show nothing between beats.
         tap("Bars")
         assertTrue(now.look.bars.enabled)
+        tap("Beat ring")
+        tap("Bars")
+        assertTrue(now.look.bars.enabled)
+        tap("Beat ring")
+        assertFalse(now.look.pulse.enabled)
         tap("Next")
         see("Which colors?")
         tap("Ocean")

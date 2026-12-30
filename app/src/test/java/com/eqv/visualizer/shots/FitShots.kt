@@ -66,6 +66,14 @@ class FitShots {
     fun sideways() = shot("sideways", Screen.HOME)
 
     @Test
+    @Config(qualifiers = "w915dp-h412dp-land-xhdpi")
+    fun sidewaysEdit() = shot("sideways-edit", Screen.LAYERS)
+
+    @Test
+    @Config(qualifiers = "w915dp-h412dp-land-xhdpi")
+    fun sidewaysCreate() = shot("sideways-create", Screen.CRAFT)
+
+    @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun smallHome() = shot("small-home", Screen.HOME, 1.3f)
 

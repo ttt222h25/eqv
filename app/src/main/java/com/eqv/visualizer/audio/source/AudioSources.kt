@@ -264,8 +264,8 @@ class DemoSource : SynthSource(SourceKind.DEMO, 48000) {
     override fun fill(buf: FloatArray, off: Int, len: Int) = music.fill(buf, off, len)
 }
 
-/** Slow swells for when EQV isn't listening. Half the rate is plenty and saves battery. */
-class CalmSource : SynthSource(SourceKind.CALM, 24000) {
+/** Slow swells for when EQV isn't listening. */
+class CalmSource : SynthSource(SourceKind.CALM, 48000) {
     private val tones = CalmTones(sampleRate)
     override fun fill(buf: FloatArray, off: Int, len: Int) = tones.fill(buf, off, len)
 }

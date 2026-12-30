@@ -74,8 +74,7 @@ class SettingsRepository private constructor(context: Context) {
         scope.launch {
             val loaded = store.data.first()
             synchronized(lock) {
-                // A draft doesn't outlive the app: go back to the preset that was on.
-                var v = PresetOps.refreshActive(PresetOps.dropDraft(loaded.normalized()))
+                var v = afterLoad(loaded)
                 for (t in pending) v = t(v).normalized()
                 pending.clear()
                 _state.value = v
@@ -105,12 +104,6 @@ class SettingsRepository private constructor(context: Context) {
         PresetOps.syncActive(s.copy(look = transform(s.look).sanitized()))
     }
 
-    private fun AppSettings.normalized(): AppSettings = copy(
-        look = look.sanitized(),
-        performance = performance.sanitized(),
-        room = room.sanitized(),
-    )
-
     companion object {
         @Volatile
         private var instance: SettingsRepository? = null
@@ -121,3 +114,12 @@ class SettingsRepository private constructor(context: Context) {
             }
     }
 }
+
+/** Settings as saved, made ready to use. A draft doesn't outlive the app: the preset that was on comes back. */
+internal fun afterLoad(saved: AppSettings): AppSettings = PresetOps.refreshActive(PresetOps.dropDraft(saved.normalized()))
+
+private fun AppSettings.normalized(): AppSettings = copy(
+    look = look.sanitized(),
+    performance = performance.sanitized(),
+    room = room.sanitized(),
+)

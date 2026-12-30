@@ -167,6 +167,16 @@ class PresetOpsTest {
         assertEquals(start, PresetOps.dropDraft(start))
     }
 
+    /** Android closes the app halfway through making a preset. */
+    @Test
+    fun aSavedDraftIsGoneAfterLoading() {
+        val start = PresetOps.apply(AppSettings(), "builtin.club")
+        val killed = PresetOps.startDraft(start).copy(look = Craft.blank)
+        val saved = SettingsJson.encodeToString(AppSettings.serializer(), killed)
+        assertEquals(afterLoad(start), afterLoad(SettingsJson.decodeFromString(AppSettings.serializer(), saved)))
+        assertEquals("builtin.club", afterLoad(killed).activePresetId)
+    }
+
     @Test
     fun yourOwnComeFirstNewestInFront() {
         val s = PresetOps.saveAsNew(PresetOps.saveAsNew(AppSettings(), "One"), "Two")

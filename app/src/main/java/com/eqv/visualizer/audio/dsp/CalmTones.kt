@@ -1,40 +1,45 @@
 package com.eqv.visualizer.audio.dsp
 
 import kotlin.math.PI
-import kotlin.math.pow
+import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * What the shapes move to when EQV isn't listening: soft tones across the whole range, each
- * swelling and fading at its own slow pace. No hits, so nothing pulses. Allocation-free.
+ * What the shapes move to when EQV isn't listening: soft tones across the whole range, with two
+ * slow waves travelling through their loudness. No hits, so nothing pulses. Allocation-free.
  */
 class CalmTones(private val sampleRate: Int) {
-    private val hz = DoubleArray(TONES) { 50.0 * (0.36 * sampleRate / 50.0).pow(it / (TONES - 1.0)) }
-    private val phase = DoubleArray(TONES) { it * 2.4 }
+    // Close enough together that every bar has one, but never two in the same analysis bin.
+    private val hz = generateSequence(47.0) { max(it * 1.06, it + 47.0) }.takeWhile { it < 0.42 * sampleRate }.toList().toDoubleArray()
+    private val phase = DoubleArray(hz.size) { it * 2.4 }
+    private val level = DoubleArray(hz.size)
     private var sample = 0L
 
     fun fill(buf: FloatArray, offset: Int, len: Int) {
         buf.fill(0f, offset, offset + len)
         val t = sample.toDouble() / sampleRate
-        for (k in 0 until TONES) {
-            // Periods of 5 to 11 seconds that never line up again.
-            val swell = 0.5 + 0.5 * sin(2 * PI * t / (5.0 + (k * 2.618) % 6.0) + k * 1.9)
-            val target = swell * swell * 0.09
-            val from = level[k]
+        for (k in hz.indices) {
+            val x = k.toDouble() / hz.size
+            val swell = 0.5 + 0.3 * sin(2 * PI * (t / 7.3 - x * 1.5)) + 0.2 * sin(2 * PI * (t / 4.7 + x * 2.6))
+            val target = swell * swell * 0.05
+            val ramp = (target - level[k]) / len
+            // A sine without calling sin() for every sample.
             val step = 2 * PI * hz[k] / sampleRate
-            for (i in 0 until len) {
-                val a = from + (target - from) * i / len
-                buf[offset + i] += (sin(phase[k] + step * i) * a).toFloat()
+            val c = 2 * cos(step)
+            var before = sin(phase[k] - step)
+            var y = sin(phase[k])
+            var a = level[k]
+            for (i in offset until offset + len) {
+                buf[i] += (y * a).toFloat()
+                val next = c * y - before
+                before = y
+                y = next
+                a += ramp
             }
             level[k] = target
             phase[k] = (phase[k] + step * len) % (2 * PI)
         }
         sample += len
-    }
-
-    private val level = DoubleArray(TONES)
-
-    private companion object {
-        const val TONES = 22
     }
 }
