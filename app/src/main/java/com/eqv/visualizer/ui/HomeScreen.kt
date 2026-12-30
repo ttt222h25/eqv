@@ -213,7 +213,8 @@ fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
             TourCard(
                 tour, perms, service, s.enabled, front.name, presets.size, this.maxHeight * 0.62f,
                 onSetup = { go(Screen.PERMISSIONS) },
-                modifier = Modifier.glassOver(backdrop, 28.dp, blur = 26.dp),
+                // Smoked: on small phones the card sits over bright sleeves and has to stay readable.
+                modifier = Modifier.glassOver(backdrop, 28.dp, blur = 26.dp).background(Tone.bg.copy(alpha = 0.55f)),
             )
         }
         if (cardOnTop) Box(Modifier.systemBarsPadding().padding(start = 16.dp, end = 16.dp, top = 84.dp)) { card() }
