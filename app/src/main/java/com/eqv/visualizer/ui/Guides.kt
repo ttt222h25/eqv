@@ -65,7 +65,7 @@ object Guides {
                     item("The tour", "The first time you open EQV, a short tour walks you through these steps right on this page. Take it again any time from Settings → Guides."),
                     item("1. Setup", "If a card at the bottom says Set up, tap it and allow each item. Without \"Display over other apps\" the visuals can't appear over Spotify, YouTube and the rest."),
                     item("2. Turn it on", "Tap the power button at the top right: pink means on. With \"Start with music\" on (Behavior), it appears by itself when music plays and leaves when it stops."),
-                    item("3. Pick a preset", "Swipe the glass sleeves in any direction. The one that lands in front is switched on."),
+                    item("3. Pick a preset", "Swipe the glass sleeves down for the next one, up for the one before. The one that lands in front is switched on. Your own come first."),
                     item("4. Make it yours", "Tap + for a guided walkthrough, or tap the front sleeve (or Edit) to change the current preset."),
                 ),
             ),
@@ -98,7 +98,7 @@ object Guides {
                     item("Next / Back", "The buttons at the bottom move between steps. The dots at the top show where you are. Your choices stay when you go back."),
                     item("Nothing is saved until the end", "You're working on a draft. Cancel or the back gesture on step 1 throws it away and restores your old preset."),
                     item("Tips", "The TIP card at the top of each step says what to do. Close them with HIDE TIPS; turn them back on in Settings → Guides."),
-                    item("Test while you build", "Turn on Demo in the preview to see the visuals move without music, or play a song in any app."),
+                    item("Test while you build", "Turn on Demo beat in the preview to see the visuals move without music, or play a song in any app."),
                 ),
             ),
             GuideSection(
@@ -566,10 +566,12 @@ object Guides {
             GuideSection(
                 "Sources",
                 items = listOf(
-                    item("Auto", "Best choice: the system visualizer, falling back to the microphone if it stays silent."),
-                    item("Visualizer", "Android's built-in music analyzer. Works with every player, a bit less detail."),
+                    item("Automatic", "Best choice: what your phone plays, falling back to the microphone if that stays silent."),
+                    item("Phone media", "Only what your phone plays, from any app, through Android's built-in music analyzer."),
                     item("HQ capture", "Full quality from the playing app. Asks permission every time and shows a red chip; Spotify blocks it."),
-                    item("Mic", "Hears the room through the microphone. Works anywhere, even with music from another device."),
+                    item("Microphone", "Hears the room. Works anywhere, even with music from another device. EQV stays on screen even when no music app is playing."),
+                    item("Both", "Phone and room together. Through the phone's speaker your music is heard twice, so the shapes move more. Android shows its microphone dot all the time."),
+                    item("None", "EQV doesn't listen. The shapes swell and fade by themselves, and nothing reacts to beats."),
                     item("Demo", "A built-in beat, no music needed."),
                     item("Now", "Which source is really in use, and why others were skipped."),
                 ),

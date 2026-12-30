@@ -1,26 +1,25 @@
 package com.eqv.visualizer.shots
 
 import android.Manifest
+import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.eqv.visualizer.RuntimeState
 import com.eqv.visualizer.ServiceMode
 import com.eqv.visualizer.ServiceStatus
+import com.eqv.visualizer.audio.AudioEngine
+import com.eqv.visualizer.settings.BuiltInPresets
+import com.eqv.visualizer.render.VisualizerView
 import com.eqv.visualizer.settings.SettingsRepository
 import com.eqv.visualizer.settings.ThemeMode
 import com.eqv.visualizer.ui.App
@@ -64,10 +63,20 @@ class TourShots {
 
     private fun walk(name: String, theme: ThemeMode, fontScale: Float = 1f) {
         val watchdog = Watchdog("tour-$name", 120)
-        fun shot(step: String) = rule.onRoot().captureRoboImage(File(shotsDir, "tour-$name-$step.png").path)
+        fun redraw(v: View) {
+            if (v is VisualizerView) v.invalidate()
+            if (v is ViewGroup) for (i in 0 until v.childCount) redraw(v.getChildAt(i))
+        }
+        fun shot(step: String) {
+            // Previews stand still in tests: draw the current look once.
+            rule.runOnUiThread { redraw(rule.activity.window.decorView) }
+            settle(100)
+            rule.onRoot().captureRoboImage(File(shotsDir, "tour-$name-$step.png").path)
+        }
         rule.mainClock.autoAdvance = false
         ShadowSettings.setCanDrawOverlays(false)
-        SettingsRepository.get(rule.activity).update { it.copy(theme = theme, enabled = false, onboardingDone = false) }
+        SettingsRepository.get(rule.activity).update { it.copy(theme = theme, enabled = false, onboardingDone = false, userPresets = emptyList()) }
+        SimulatedAudio(BuiltInPresets.byId("builtin.halo")!!.look, AudioEngine.ring).advanceTo(3_200_000_000L)
         rule.runOnUiThread {
             val root = rule.activity.findViewById<ViewGroup>(android.R.id.content)
             (root.getChildAt(0) as ComposeView).setContent {
@@ -84,26 +93,28 @@ class TourShots {
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         settle()
         tap("Next")
-        shot("3-pick")
-        rule.onRoot().performTouchInput {
-            val from = Offset(width * 0.4f, height * 0.42f)
-            swipe(from, from + Offset(0f, 110f * density), durationMillis = 900)
-        }
-        settle(2500)
-        shot("3-picked")
+        shot("3-sound")
         tap("Next")
-        shot("4-switch")
+        tap("Halo")
+        shot("4-start")
+        tap("Next")
+        shot("5-shape")
+        tap("Next")
+        tap("Candy")
+        shot("6-color")
+        tap("Next")
+        tap("Smooth")
+        shot("7-move")
+        tap("Next")
+        shot("8-name")
+        tap("Save my EQV")
+        shot("9-switch")
         rule.onNodeWithContentDescription("Visualizer").performClick()
         RuntimeState.service.value = ServiceStatus(ServiceMode.ACTIVE, micGranted = true)
         settle()
-        shot("4-on")
-        tap("Next")
-        shot("5-edit")
-        rule.onNodeWithContentDescription("Preset", substring = true).performSemanticsAction(SemanticsActions.OnClick)
-        settle()
-        shot("5-editing")
-        tap("Done")
-        shot("6-done")
+        shot("9-on")
+        tap("Finish")
+        shot("home")
         watchdog.done()
     }
 

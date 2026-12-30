@@ -10,9 +10,9 @@ import java.util.UUID
 
 /** Pure preset operations on [AppSettings]; the UI and service call these through the repo. */
 object PresetOps {
-    /** Built-ins (with your edits applied) followed by your own presets. */
+    /** Your own presets, newest first, then the built-ins (with your edits applied). */
     fun allPresets(s: AppSettings): List<Preset> =
-        BuiltInPresets.all.map { p -> s.presetEdits[p.id]?.let { p.copy(look = it) } ?: p } + s.userPresets
+        s.userPresets.asReversed() + BuiltInPresets.all.map { p -> s.presetEdits[p.id]?.let { p.copy(look = it) } ?: p }
 
     fun find(s: AppSettings, id: String): Preset? = allPresets(s).firstOrNull { it.id == id }
 
@@ -21,7 +21,9 @@ object PresetOps {
         return s.copy(look = p.look, activePresetId = p.id)
     }
 
+    /** While a preset is being created, switching (from the notification or a tile) waits. */
     fun next(s: AppSettings): AppSettings {
+        if (s.activePresetId == Craft.DRAFT_ID) return s
         val all = allPresets(s)
         if (all.isEmpty()) return s
         val idx = all.indexOfFirst { it.id == s.activePresetId }
@@ -29,6 +31,7 @@ object PresetOps {
     }
 
     fun previous(s: AppSettings): AppSettings {
+        if (s.activePresetId == Craft.DRAFT_ID) return s
         val all = allPresets(s)
         if (all.isEmpty()) return s
         val idx = all.indexOfFirst { it.id == s.activePresetId }
@@ -77,7 +80,18 @@ object PresetOps {
 
     fun saveAsNew(s: AppSettings, name: String): AppSettings {
         val p = Preset(id = newId(), name = uniqueName(s, name.ifBlank { "My preset" }), look = s.look)
-        return s.copy(userPresets = s.userPresets + p, activePresetId = p.id)
+        return s.copy(userPresets = s.userPresets + p, activePresetId = p.id, draftFrom = null)
+    }
+
+    /** Starts working on a new preset from the current look. Nothing auto-saves until it's saved. */
+    fun startDraft(s: AppSettings): AppSettings =
+        if (s.activePresetId == Craft.DRAFT_ID) s else s.copy(draftFrom = s.activePresetId, activePresetId = Craft.DRAFT_ID)
+
+    /** Throws the draft away and switches back to what was on before. */
+    fun dropDraft(s: AppSettings): AppSettings {
+        if (s.activePresetId != Craft.DRAFT_ID) return s
+        val back = s.draftFrom?.takeIf { find(s, it) != null } ?: BuiltInPresets.DEFAULT_ID
+        return apply(s, back).copy(draftFrom = null)
     }
 
     fun rename(s: AppSettings, id: String, name: String): AppSettings =

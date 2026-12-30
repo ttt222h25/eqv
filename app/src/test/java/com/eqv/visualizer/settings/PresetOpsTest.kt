@@ -152,4 +152,24 @@ class PresetOpsTest {
         assertTrue(s.enabled)
         assertEquals(5f, s.look.edge.thicknessDp)
     }
+
+    @Test
+    fun aDraftGoesBackToWhatWasOnAndNothingElseSwitchesIt() {
+        val start = PresetOps.apply(AppSettings(), "builtin.club")
+        val draft = PresetOps.startDraft(start)
+        val changed = PresetOps.syncActive(draft.copy(look = Craft.blank))
+        assertEquals(changed, PresetOps.next(changed))
+        assertEquals(changed, PresetOps.previous(changed))
+        assertEquals(changed, PresetOps.startDraft(changed))
+        assertEquals(start, PresetOps.dropDraft(changed))
+        // Drafts from before this was remembered land on the default.
+        assertEquals(BuiltInPresets.DEFAULT_ID, PresetOps.dropDraft(changed.copy(draftFrom = null)).activePresetId)
+        assertEquals(start, PresetOps.dropDraft(start))
+    }
+
+    @Test
+    fun yourOwnComeFirstNewestInFront() {
+        val s = PresetOps.saveAsNew(PresetOps.saveAsNew(AppSettings(), "One"), "Two")
+        assertEquals(listOf("Two", "One", BuiltInPresets.all[0].name), PresetOps.allPresets(s).take(3).map { it.name })
+    }
 }

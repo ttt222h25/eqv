@@ -180,7 +180,7 @@ class VisualizerService : Service() {
         val media = MediaMonitor.state.value
         val playingNow = RuntimeState.testOverlay.value ||
             RuntimeState.demoOverride.value ||
-            b.audioSource == AudioSourceMode.DEMO ||
+            b.audioSource.withoutMusicApp ||
             !b.autoStart ||
             !media.connected || // no notification access: can't tell, so stay on
             media.anyAllowedPlaying(b)

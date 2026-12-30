@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -64,49 +66,63 @@ fun EngineWhileStarted(tag: String) {
 
 /**
  * Live preview: the exact overlay renderer on a scaled copy of this phone's screen
- * (real rounded corners + punch-hole), with the preset's sleeve and a demo toggle beside it.
+ * (real rounded corners + punch-hole), as big as the page allows, with its name, sound and a
+ * demo toggle beside it.
  */
 @Composable
-fun LivePreview(height: Dp = 250.dp) {
-    val demo by RuntimeState.demoOverride.collectAsStateWithLifecycle()
-    val engine by RuntimeState.engine.collectAsStateWithLifecycle()
-    val service by RuntimeState.service.collectAsStateWithLifecycle()
+fun LivePreview(height: Dp) {
     EngineWhileStarted("preview")
-
-    val context = LocalContext.current
-    val s by remember { SettingsRepository.get(context) }.state.collectAsStateWithLifecycle()
-    val preset = PresetOps.find(s, s.activePresetId)
-    val sleeve = remember(s.look, s.activePresetId, s.userPresets, s.presetEdits) {
-        val all = PresetOps.allPresets(s)
-        val i = all.indexOfFirst { it.id == s.activePresetId }
-        if (i >= 0) SleeveArt.forPresets(all)[i] else SleeveArt.of(s.look)
-    }
-
     Row(
         Modifier.fillMaxWidth().height(height).padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         PreviewSurface(Modifier.fillMaxHeight())
-        Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // The sleeve follows your edits: change the main shape or its color and it changes too.
-            Image(
-                SleeveArt.image(context, sleeve, Tone.dark),
-                contentDescription = null,
-                modifier = Modifier.weight(1f).aspectRatio(1f),
-            )
-            Text(preset?.name ?: "New preset", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                when {
-                    demo -> "Playing the demo beat"
-                    engine.active != SourceKind.NONE -> "Listening: ${engine.active.label}"
-                    else -> "Play music, or use the demo"
-                } + if (service.mode == ServiceMode.ACTIVE) " · overlay on" else "",
-                style = MaterialTheme.typography.labelSmall, color = Tone.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Chip(if (demo) "Stop demo" else "Demo beat", demo) { RuntimeState.demoOverride.value = !demo }
-        }
+        Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) { PreviewInfo(sleeve = height > 260.dp) }
     }
+}
+
+/** The same for a phone lying sideways: the preview gets its own half of the page. */
+@Composable
+fun LivePreviewBeside(modifier: Modifier) {
+    EngineWhileStarted("preview")
+    Column(modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f, fill = false), Alignment.Center) { PreviewSurface() }
+        Spacer(Modifier.height(10.dp))
+        PreviewInfo(sleeve = false)
+    }
+}
+
+@Composable
+private fun PreviewInfo(sleeve: Boolean) {
+    val demo by RuntimeState.demoOverride.collectAsStateWithLifecycle()
+    val engine by RuntimeState.engine.collectAsStateWithLifecycle()
+    val service by RuntimeState.service.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val s by remember { SettingsRepository.get(context) }.state.collectAsStateWithLifecycle()
+    if (sleeve) {
+        val art = remember(s.look, s.activePresetId, s.userPresets, s.presetEdits) {
+            val all = PresetOps.allPresets(s)
+            val i = all.indexOfFirst { it.id == s.activePresetId }
+            if (i >= 0) SleeveArt.forPresets(all)[i] else SleeveArt.of(s.look)
+        }
+        // The sleeve follows your edits: change the main shape or its color and it changes too.
+        Image(SleeveArt.image(context, art, Tone.dark), contentDescription = null, modifier = Modifier.size(104.dp))
+    }
+    Text(
+        PresetOps.find(s, s.activePresetId)?.name ?: "New preset",
+        style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+        when {
+            demo -> "Playing the demo beat"
+            engine.active != SourceKind.NONE -> "Hearing: ${engine.active.label}"
+            else -> "Play music, or use the demo"
+        } + if (service.mode == ServiceMode.ACTIVE) " · overlay on" else "",
+        style = MaterialTheme.typography.labelSmall, color = Tone.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(10.dp))
+    Chip(if (demo) "Stop demo" else "Demo beat", demo) { RuntimeState.demoOverride.value = !demo }
 }
 
 /**

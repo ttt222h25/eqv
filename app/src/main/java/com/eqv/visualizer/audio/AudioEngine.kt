@@ -11,9 +11,12 @@ import com.eqv.visualizer.SourceKind
 import com.eqv.visualizer.TestInput
 import com.eqv.visualizer.TestPlayback
 import com.eqv.visualizer.audio.dsp.AnalysisFrame
+import com.eqv.visualizer.audio.dsp.FrameMixer
 import com.eqv.visualizer.audio.dsp.FrameRing
 import com.eqv.visualizer.audio.dsp.SpectrumPipeline
 import com.eqv.visualizer.audio.source.AudioSource
+import com.eqv.visualizer.audio.source.BothSource
+import com.eqv.visualizer.audio.source.CalmSource
 import com.eqv.visualizer.audio.source.DemoSource
 import com.eqv.visualizer.audio.source.FileSource
 import com.eqv.visualizer.audio.source.RecordSource
@@ -117,6 +120,8 @@ object AudioEngine {
         AudioSourceMode.VISUALIZER -> listOf(SourceKind.VISUALIZER)
         AudioSourceMode.MIC -> listOf(SourceKind.MIC)
         AudioSourceMode.DEMO -> listOf(SourceKind.DEMO)
+        AudioSourceMode.BOTH -> listOf(SourceKind.BOTH)
+        AudioSourceMode.NONE -> listOf(SourceKind.CALM)
     }
 
     private fun micGranted(): Boolean =
@@ -126,6 +131,8 @@ object AudioEngine {
         SourceKind.VISUALIZER -> VisualizerSource()
         SourceKind.PLAYBACK_CAPTURE -> RecordSource(appContext, kind, projection)
         SourceKind.MIC -> RecordSource(appContext, kind, null)
+        SourceKind.BOTH -> BothSource(appContext)
+        SourceKind.CALM -> CalmSource()
         SourceKind.TEST -> when (test) {
             is TestInput.Song -> FileSource(appContext, test.uri)
             is TestInput.Signal -> SignalSource(appContext, test.signal)
@@ -140,6 +147,11 @@ object AudioEngine {
         val window = FloatArray(RecordSource.MAX_WINDOW)
         val work = AnalysisFrame()
         val pipeline = SpectrumPipeline()
+        // Only for sources that hear two things at once.
+        val second = AnalysisFrame()
+        val secondPipeline = SpectrumPipeline()
+        val mixer = FrameMixer()
+        val mixed = AnalysisFrame()
         val failures = LinkedHashMap<SourceKind, String>()
 
         while (!me.isInterrupted) {
@@ -157,7 +169,7 @@ object AudioEngine {
             failures.clear()
             var source: AudioSource? = null
             for (kind in chain) {
-                if (kind != SourceKind.DEMO && kind != SourceKind.TEST && !micGranted()) {
+                if (kind != SourceKind.DEMO && kind != SourceKind.CALM && kind != SourceKind.TEST && !micGranted()) {
                     failures[kind] = "Microphone permission not granted"
                     continue
                 }
@@ -182,7 +194,10 @@ object AudioEngine {
                 continue
             }
             publish(source.kind, failures, null)
+            pipeline.findBeats = source.kind != SourceKind.CALM
             pipeline.reset()
+            secondPipeline.reset()
+            second.clear()
             work.clear()
             ring.clear()
 
@@ -202,7 +217,15 @@ object AudioEngine {
                 val now = System.nanoTime()
                 // Stamp with the time the sound is heard (sources that play audio run ahead of it).
                 pipeline.process(window, n, source.sampleRate, now + source.latencyNanos, s.look.motion, s.look.beat, work)
-                ring.publish(work)
+                if (source.kind == SourceKind.BOTH) {
+                    val m = source.readSecond(window)
+                    if (m > 0) secondPipeline.process(window, m, source.secondRate, now, s.look.motion, s.look.beat, second)
+                    else second.clear()
+                    mixer.mix(work, second, mixed)
+                    ring.publish(mixed)
+                } else {
+                    ring.publish(work)
+                }
 
                 // Silence watchdog: a session reports PLAYING but this source hears nothing.
                 if (mode != AudioSourceMode.DEMO && !lastInChain && s.behavior.silenceFallback && isMusicPlaying()) {

@@ -26,6 +26,8 @@ data class AppSettings(
     val performance: Performance = Performance(),
     val debug: DebugOptions = DebugOptions(),
     val onboardingDone: Boolean = false,
+    /** While creating a preset: the one that was on before, to go back to. */
+    val draftFrom: String? = null,
     /** Full-screen "green screen room" (global, not part of presets). */
     val room: Room = Room(),
     /** Guides already shown once (by screen name), so they only pop up the first time. */
@@ -589,7 +591,18 @@ data class Thump(
 // ---------------------------------------------------------------- behavior
 
 @Serializable
-enum class AudioSourceMode { AUTO, VISUALIZER, PLAYBACK_CAPTURE, MIC, DEMO }
+enum class AudioSourceMode {
+    AUTO, VISUALIZER, PLAYBACK_CAPTURE, MIC, DEMO,
+
+    /** Phone media and microphone together. */
+    BOTH,
+
+    /** Not listening at all: the shapes move calmly by themselves. */
+    NONE;
+
+    /** Has something to show whether or not a music app is playing. */
+    val withoutMusicApp: Boolean get() = this == MIC || this == BOTH || this == NONE || this == DEMO
+}
 
 @Serializable
 enum class AppFilterMode { ALL, ONLY_LISTED, ALL_EXCEPT_LISTED }

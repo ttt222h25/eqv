@@ -151,7 +151,7 @@ fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
             if (tour.step == null) go(Screen.PERMISSIONS)
         } else {
             // First time on: show something moving even in silence.
-            if (tour.step == TourStep.ON && (!perms.mic || !musicPlaying(ctx))) tour.playDemo()
+            if (tour.step == TourStep.ON && tour.needsDemo(ctx, perms, s.behavior.audioSource)) tour.playDemo()
             VisualizerService.start(ctx)
         }
     }
@@ -165,7 +165,7 @@ fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
     BoxWithConstraints(Modifier.fillMaxSize().pageBackground()) {
         val wide = maxWidth > maxHeight
         val step = tour.step
-        val notice = if (step == null) homeNotice(perms, service.needsAudioResume) else null
+        val notice = if (step == null) homeNotice(perms, service.needsAudioResume, s.behavior.audioSource) else null
         // The step about the power button puts its card under it, clear of visuals at the bottom.
         val cardOnTop = step == TourStep.ON && !wide
         val cardBelow = step != null && !cardOnTop
@@ -185,13 +185,12 @@ fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
             active = active,
             onShown = { shown = it },
             onPick = { i -> if (presets[i].id != s.activePresetId) repo.update { PresetOps.apply(it, presets[i].id) } },
-            onOpen = { if (step == null || step == TourStep.EDIT) go(Screen.LAYERS) },
+            onOpen = { if (step == null) go(Screen.LAYERS) },
             contentPadding = WindowInsets.systemBars.asPaddingValues(),
             reservedTop = if (wide) 8.dp else 72.dp,
             reservedBottom = stackBottom,
             reservedEnd = if (wide) WIDE_PANEL else 0.dp,
             modifier = Modifier.fillMaxSize().backdropSource(backdrop),
-            spotlight = step == TourStep.EDIT,
         )
 
         Row(
@@ -211,7 +210,7 @@ fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
 
         val card: @Composable () -> Unit = {
             TourCard(
-                tour, perms, service, s.enabled, front.name, presets.size, this.maxHeight * 0.62f,
+                tour, perms, service, s, this.maxHeight * 0.62f,
                 onSetup = { go(Screen.PERMISSIONS) },
                 // Smoked: on small phones the card sits over bright sleeves and has to stay readable.
                 modifier = Modifier.glassOver(backdrop, 28.dp, blur = 26.dp).background(Tone.bg.copy(alpha = 0.55f)),
@@ -245,7 +244,13 @@ fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(front.name, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row {
+                        Text(front.name, Modifier.weight(1f, fill = false).alignByBaseline(), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "${shown + 1} of ${presets.size}", Modifier.alignByBaseline().padding(start = 10.dp),
+                            style = MaterialTheme.typography.labelMedium, color = Tone.textDim, maxLines = 1,
+                        )
+                    }
                     Text(
                         (if (PresetOps.isEdited(s, front.id)) "Edited · " else "") + (BuiltInPresets.groupOf(front.id) ?: "Mine") + " · " + layersSummary(front.look),
                         style = MaterialTheme.typography.labelMedium, color = Tone.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -259,17 +264,12 @@ fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
                 Spacer(Modifier.width(10.dp))
                 PrimaryButton("Edit") { go(Screen.LAYERS) }
             }
-            if (!cardBelow || step == TourStep.DONE) {
-                val open = { to: Screen ->
-                    // Going somewhere from the last step is a fine way to finish.
-                    if (step != null) tour.end()
-                    go(to)
-                }
+            if (!cardBelow) {
                 Row(Modifier.asleep(cardOnTop).fillMaxWidth().glassOver(backdrop, 26.dp).height(70.dp), verticalAlignment = Alignment.CenterVertically) {
                     DockItem("Presets", true, { SleevesIcon(it) }) {}
-                    DockItem("Room", false, { RoomIcon(it) }) { open(Screen.ROOM) }
-                    DockItem("Test lab", false, { LabIcon(it) }) { open(Screen.LAB) }
-                    DockItem("Settings", false, { SettingsIcon(it) }) { open(Screen.SETTINGS) }
+                    DockItem("Room", false, { RoomIcon(it) }) { go(Screen.ROOM) }
+                    DockItem("Test lab", false, { LabIcon(it) }) { go(Screen.LAB) }
+                    DockItem("Settings", false, { SettingsIcon(it) }) { go(Screen.SETTINGS) }
                 }
             }
         }
@@ -289,10 +289,10 @@ private enum class HomeNotice(val text: String, val action: String) {
     RESUME("Android restarted EQV without microphone access.", "Resume"),
 }
 
-private fun homeNotice(p: PermState, needsResume: Boolean): HomeNotice? = when {
+private fun homeNotice(p: PermState, needsResume: Boolean, source: AudioSourceMode): HomeNotice? = when {
     needsResume -> HomeNotice.RESUME
     !p.overlay -> HomeNotice.SETUP_OVERLAY
-    !p.mic -> HomeNotice.SETUP_MIC
+    !p.mic && source != AudioSourceMode.NONE -> HomeNotice.SETUP_MIC
     !p.listener -> HomeNotice.SETUP_LISTENER
     else -> null
 }
@@ -420,19 +420,26 @@ fun statusLine(mode: ServiceMode, reason: String?, autoStart: Boolean): String =
 }
 
 fun sourceName(m: AudioSourceMode) = when (m) {
-    AudioSourceMode.AUTO -> "Auto"
-    AudioSourceMode.VISUALIZER -> "Visualizer"
+    AudioSourceMode.AUTO -> "Automatic"
+    AudioSourceMode.VISUALIZER -> "Phone media"
     AudioSourceMode.PLAYBACK_CAPTURE -> "HQ capture"
-    AudioSourceMode.MIC -> "Mic"
+    AudioSourceMode.MIC -> "Microphone"
     AudioSourceMode.DEMO -> "Demo"
+    AudioSourceMode.BOTH -> "Both"
+    AudioSourceMode.NONE -> "None"
 }
 
+/** The ones everyone gets to pick from; the rest are under More in Audio source. */
+val mainSources = listOf(AudioSourceMode.AUTO, AudioSourceMode.VISUALIZER, AudioSourceMode.MIC, AudioSourceMode.BOTH, AudioSourceMode.NONE)
+
 fun sourceHint(m: AudioSourceMode) = when (m) {
-    AudioSourceMode.AUTO -> "Best choice. System visualizer, falls back to the mic."
-    AudioSourceMode.VISUALIZER -> "Works with every player. Lower detail."
+    AudioSourceMode.AUTO -> "Best choice. Phone media, and the microphone if that stays silent."
+    AudioSourceMode.VISUALIZER -> "Only what your phone plays, from any app."
     AudioSourceMode.PLAYBACK_CAPTURE -> "Full quality. Asks each time; Spotify blocks it."
-    AudioSourceMode.MIC -> "Hears the room. Works anywhere."
+    AudioSourceMode.MIC -> "The room around you. Listens the whole time EQV is on."
     AudioSourceMode.DEMO -> "A built-in beat, no music needed."
+    AudioSourceMode.BOTH -> "Phone and room together. Listens the whole time EQV is on."
+    AudioSourceMode.NONE -> "EQV doesn't listen. The shapes move calmly by themselves."
 }
 
 // ============================================================================ setup

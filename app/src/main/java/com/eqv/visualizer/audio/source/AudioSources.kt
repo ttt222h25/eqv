@@ -11,6 +11,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.Visualizer
 import android.media.projection.MediaProjection
 import com.eqv.visualizer.SourceKind
+import com.eqv.visualizer.audio.dsp.CalmTones
 import com.eqv.visualizer.audio.dsp.SampleReader
 import com.eqv.visualizer.audio.dsp.StreamWindower
 import com.eqv.visualizer.audio.dsp.SyntheticMusic
@@ -32,6 +33,10 @@ interface AudioSource {
      * Returns the window length (power of two), or -1 on a fatal error.
      */
     fun readWindow(dest: FloatArray, preferredSize: Int): Int
+
+    /** Another sound heard at the same time as the last window, analyzed on its own. 0 = none. */
+    fun readSecond(dest: FloatArray): Int = 0
+    val secondRate: Int get() = 0
 
     /** How far the analysis runs ahead of what you hear (sources that play the audio). */
     val latencyNanos: Long get() = 0L
@@ -97,6 +102,19 @@ class VisualizerSource : AudioSource {
             return -1
         }
         if (status != Visualizer.SUCCESS) return -1
+        for (i in 0 until captureSize) dest[i] = ((bytes[i].toInt() and 0xFF) - 128) / 128f
+        return captureSize
+    }
+
+    /** The newest snapshot, without waiting for a fresh one. Returns its length, 0 if there is none. */
+    fun snapshot(dest: FloatArray): Int {
+        val v = visualizer ?: return 0
+        val ok = try {
+            v.getWaveForm(bytes) == Visualizer.SUCCESS
+        } catch (_: IllegalStateException) {
+            false
+        }
+        if (!ok) return 0
         for (i in 0 until captureSize) dest[i] = ((bytes[i].toInt() and 0xFF) - 128) / 128f
         return captureSize
     }
@@ -196,16 +214,70 @@ class RecordSource(
     }
 }
 
+/**
+ * Phone media and microphone at once. The microphone sets the pace; the phone's newest
+ * snapshot comes along as the second window. If one can't be used, the other carries on alone.
+ */
+class BothSource(context: Context) : AudioSource {
+    override val kind = SourceKind.BOTH
+    private var mic: RecordSource? = RecordSource(context, SourceKind.MIC, null)
+    private var phone: VisualizerSource? = VisualizerSource()
+    override val sampleRate: Int get() = mic?.sampleRate ?: phone?.sampleRate ?: RecordSource.SAMPLE_RATE
+
+    override fun open(): String? {
+        val micError = mic?.open()
+        if (micError != null) dropMic()
+        val phoneError = phone?.open()
+        if (phoneError != null) {
+            phone?.close()
+            phone = null
+        }
+        return if (mic == null && phone == null) "$micError; $phoneError" else null
+    }
+
+    override fun readWindow(dest: FloatArray, preferredSize: Int): Int {
+        val n = mic?.readWindow(dest, preferredSize) ?: -1
+        if (n > 0) return n
+        if (Thread.currentThread().isInterrupted) return -1
+        dropMic()
+        return phone?.readWindow(dest, preferredSize) ?: -1
+    }
+
+    override fun readSecond(dest: FloatArray): Int = if (mic != null) phone?.snapshot(dest) ?: 0 else 0
+    override val secondRate: Int get() = phone?.sampleRate ?: 0
+
+    private fun dropMic() {
+        mic?.close()
+        mic = null
+    }
+
+    override fun close() {
+        dropMic()
+        phone?.close()
+        phone = null
+    }
+}
+
 /** Real-time paced synthetic music, so demo mode runs the full DSP pipeline. */
-class DemoSource : AudioSource {
-    override val kind = SourceKind.DEMO
-    override val sampleRate = 48000
+class DemoSource : SynthSource(SourceKind.DEMO, 48000) {
     private val music = SyntheticMusic(sampleRate)
+    override fun fill(buf: FloatArray, off: Int, len: Int) = music.fill(buf, off, len)
+}
+
+/** Slow swells for when EQV isn't listening. Half the rate is plenty and saves battery. */
+class CalmSource : SynthSource(SourceKind.CALM, 24000) {
+    private val tones = CalmTones(sampleRate)
+    override fun fill(buf: FloatArray, off: Int, len: Int) = tones.fill(buf, off, len)
+}
+
+/** Generated sound, delivered at the pace real sound would come in. */
+abstract class SynthSource(override val kind: SourceKind, override val sampleRate: Int) : AudioSource {
+    protected abstract fun fill(buf: FloatArray, off: Int, len: Int)
     private val windower = StreamWindower(RecordSource.MAX_WINDOW)
     private var startNanos = 0L
     private var produced = 0L
     private val reader = SampleReader { buf, off, len ->
-        music.fill(buf, off, len)
+        fill(buf, off, len)
         produced += len
         len
     }

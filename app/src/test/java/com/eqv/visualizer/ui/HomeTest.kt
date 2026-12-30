@@ -24,6 +24,7 @@ import com.eqv.visualizer.settings.ThemeMode
 import com.eqv.visualizer.shots.ShotApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -79,10 +80,38 @@ class HomeTest {
         assertEquals(all[1].look, repo.state.value.look)
         swipeBy(-110f)
         assertEquals(all[0].id, repo.state.value.activePresetId)
-        // The row is endless: back from the first is the last.
-        swipeBy(-110f)
-        assertEquals(all.last().id, repo.state.value.activePresetId)
+        rule.onNodeWithText("1 of ${all.size}").assertIsDisplayed()
+        // The first one is the start: pushing further back stays there.
+        swipeBy(-400f)
+        assertEquals(all[0].id, repo.state.value.activePresetId)
+        rule.onNodeWithText("1 of ${all.size}").assertIsDisplayed()
         assertFalse("swiping must not count as editing", repo.state.value.presetEdits.isNotEmpty())
+    }
+
+    @Test
+    fun theRowEndsAtTheLastOne() {
+        repo.update { PresetOps.apply(it, all.last().id) }
+        settle(2500)
+        rule.onNodeWithText("${all.size} of ${all.size}").assertIsDisplayed()
+        swipeBy(400f)
+        assertEquals(all.last().id, repo.state.value.activePresetId)
+        // Nothing stands behind the last one, so a tap there does nothing.
+        rule.onRoot().performTouchInput { click(Offset(width * 0.3f, height * 0.2f)) }
+        settle(1500)
+        assertEquals(all.last().id, repo.state.value.activePresetId)
+        swipeBy(-110f)
+        assertEquals(all[all.size - 2].id, repo.state.value.activePresetId)
+    }
+
+    /** Past an end the row gives, but never as far as half a sleeve. */
+    @Test
+    fun theEndsGiveALittle() {
+        assertEquals(3f, held(3f, 9), 0f)
+        assertEquals(0f, held(0f, 9), 0f)
+        for (pull in listOf(0.2f, 1f, 5f, 50f)) {
+            assertTrue(held(-pull, 9) in -0.45f..-0.01f)
+            assertTrue(held(9 + pull, 9) in 9.01f..9.45f)
+        }
     }
 
     @Test
@@ -104,7 +133,7 @@ class HomeTest {
     fun switchingElsewhereMovesTheRow() {
         repo.update { PresetOps.next(it) }
         settle(2500)
-        rule.onNodeWithContentDescription("Preset ${all[1].name}").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Preset ${all[1].name}, 2 of ${all.size}").assertIsDisplayed()
         assertEquals(all[1].id, repo.state.value.activePresetId)
     }
 

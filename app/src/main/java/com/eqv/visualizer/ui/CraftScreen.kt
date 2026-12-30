@@ -59,7 +59,6 @@ import com.eqv.visualizer.settings.PresetOps
 import com.eqv.visualizer.settings.PulseStyle
 import com.eqv.visualizer.settings.RadialDirection
 import com.eqv.visualizer.settings.RadialStyle
-import com.eqv.visualizer.settings.SettingsJson
 import com.eqv.visualizer.settings.SettingsRepository
 import com.eqv.visualizer.settings.WaveStyle
 import com.eqv.visualizer.ui.theme.Tone
@@ -88,20 +87,12 @@ fun CraftScreen(onDone: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
 
-    // What to go back to on cancel (saved across rotation as JSON).
-    val before = rememberSaveable { SettingsJson.encodeToString(Look.serializer(), s.look) }
-    val beforeId = rememberSaveable { s.activePresetId }
-    LaunchedEffect(Unit) {
-        if (repo.state.value.activePresetId != Craft.DRAFT_ID) repo.update { it.copy(activePresetId = Craft.DRAFT_ID) }
-    }
+    LaunchedEffect(Unit) { repo.update { PresetOps.startDraft(it) } }
     val onDoneState by rememberUpdatedState(onDone)
     DisposableEffect(Unit) {
         onDispose {
             // Left without saving: put back what was there. Saving switches to the new preset id.
-            if (repo.state.value.activePresetId == Craft.DRAFT_ID) {
-                val look = SettingsJson.decodeFromString(Look.serializer(), before)
-                repo.update { it.copy(look = look, activePresetId = beforeId) }
-            }
+            repo.update { PresetOps.dropDraft(it) }
         }
     }
 
@@ -152,11 +143,9 @@ private fun StepHeader(step: Int, count: Int, title: String) {
                         .then(if (i == step) Modifier.candy(Tone.accent, 5.dp) else Modifier.clip(RoundedCornerShape(5.dp)).background(if (i < step) Tone.textDim else Tone.line)),
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            Text("Step ${step + 1} of $count", style = MaterialTheme.typography.labelMedium, color = Tone.textDim)
+            Text(title, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.headlineSmall)
+            Text("${step + 1} of $count", style = MaterialTheme.typography.labelMedium, color = Tone.textDim)
         }
-        Spacer(Modifier.height(6.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -294,7 +283,7 @@ private fun ColorStep(look: Look, edit: ((Look) -> Look) -> Unit) {
 
 /** A swatch strip with the palette name under it. */
 @Composable
-private fun PaletteChip(p: Craft.Palette, selected: Boolean, onClick: () -> Unit) {
+internal fun PaletteChip(p: Craft.Palette, selected: Boolean, onClick: () -> Unit) {
     Column(
         Modifier.clip(SwatchShape)
             .border(if (selected) 2.dp else 1.dp, if (selected) Tone.text else Tone.line, SwatchShape)
@@ -421,5 +410,5 @@ private fun layersSummary(l: Look): String = listOfNotNull(
     "Beat ring".takeIf { l.pulse.enabled },
 ).joinToString(" + ").ifEmpty { "None" }
 
-private const val MAX_NAME = 32
+internal const val MAX_NAME = 32
 private val SwatchShape = RoundedCornerShape(14.dp)

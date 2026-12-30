@@ -6,9 +6,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Which audio source is actually feeding the analyzer. */
 enum class SourceKind(val label: String) {
     NONE("None"),
-    VISUALIZER("System visualizer"),
+    VISUALIZER("Phone media"),
     PLAYBACK_CAPTURE("Playback capture (HQ)"),
     MIC("Microphone"),
+    BOTH("Phone media + microphone"),
+    CALM("Nothing, moving by itself"),
     DEMO("Demo signal"),
     TEST("Test lab"),
 }

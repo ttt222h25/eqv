@@ -74,7 +74,8 @@ class SettingsRepository private constructor(context: Context) {
         scope.launch {
             val loaded = store.data.first()
             synchronized(lock) {
-                var v = PresetOps.refreshActive(loaded.normalized())
+                // A draft doesn't outlive the app: go back to the preset that was on.
+                var v = PresetOps.refreshActive(PresetOps.dropDraft(loaded.normalized()))
                 for (t in pending) v = t(v).normalized()
                 pending.clear()
                 _state.value = v

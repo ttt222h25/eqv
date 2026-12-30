@@ -1,6 +1,6 @@
 # EQV: music visualizer overlay for Android
 
-A system-wide, click-through music visualizer that runs on top of any app (Spotify, YouTube, anything), in the spirit of Muviz Edge. Its own app shows your presets as a stack of glass sleeves (day and dark look) with a live preview for every control.
+A system-wide, click-through music visualizer that runs on top of any app (Spotify, YouTube, anything), in the spirit of Muviz Edge. Its own app shows your presets as a row of glass sleeves (day and dark look) with a live preview for every control.
 
 - **Layers** (combine freely, independent settings): edge lighting that follows the real rounded corners and punch-hole, EQ bars (bottom/top/both/sides), radial ring, waveform, and beat pulse (vignette/flash/ring).
 - **Radial ring**: bars, dots, line, filled or LED segments; bars grow outward, inward or both ways; bar count (auto or up to 180), arc (half rings, arches), start angle, oval shape, round or square ends, rotation, spin kick on beats, beat bounce, breathe with the bass, base circle, glowing center fill and peak dots. The beat ring has its own start size, growth, width, 1–3 ripple rings and fill.
@@ -11,7 +11,7 @@ A system-wide, click-through music visualizer that runs on top of any app (Spoti
 - **Beat haptics** (one global setting, off by default, never switched by presets): crisp Tap by default, only on strong kicks, strength curve + minimum gap; composition primitives with waveform fallbacks.
 - **Shake** (classic, off in all presets): a fake screen shake of the visuals (scale/offset pulse + chromatic edge flash + haptic). The in-app preview can shake for real.
 - **Smart behavior**: auto start/stop with music, which players trigger it, hide in fullscreen or in chosen apps, pause on screen-off/calls/low battery, album-art colors, Quick Settings tiles (toggle and preset), and a notification with on/off + next preset.
-- **Audio**: Visualizer API → microphone fallback chain (with a silence watchdog), optional HQ playback capture, and a demo signal.
+- **Audio**: Visualizer API → microphone fallback chain (with a silence watchdog), optional HQ playback capture, microphone and phone together, no listening at all (calm motion), and a demo signal.
 - **DSP**: Hann-windowed FFT (1024/2048, 50% overlap), log bands (8–64), fast-attack/slow-decay smoothing, peak hold, auto-gain, spectral-flux beats with cooldown, and an A/V sync delay per output route.
 - **Test lab**: play your own songs (any format Android decodes) or audible test sounds (kick, bassline, chords, hi-hats, sweep, build & drop, silence) through the real analyzer, perfectly in sync (frames stamped with the AudioTrack output latency); big preview, live bass/mid/high/level meters and beat light, preset ‹ ›, seek/pause, and "show over other apps".
 - **Create preset**: a step-by-step creator (start from → layers → colors → range & timing → filter → name & save) with the live preview on screen; backing out restores the previous look.
@@ -56,7 +56,7 @@ Wireless adb (Android 11+): Developer options → Wireless debugging → Pair de
 app/src/main/java/com/eqv/visualizer/
   audio/dsp/     Fft, BandMapper, BandSmoother/AutoGain, BeatDetector, SpectrumPipeline,
                  AnalysisFrame + FrameRing (lock-protected ring, A/V delay), SyntheticMusic
-  audio/source/  VisualizerSource, RecordSource (mic / playback capture), DemoSource
+  audio/source/  VisualizerSource, RecordSource (mic / playback capture), BothSource, CalmSource, DemoSource
   audio/         AudioEngine (thread, fallback chain, silence watchdog)
   render/        VisualizerView (overlay + preview), VisualRenderer, EdgeGlowLayer (AGSL),
                  RenderSupport (geometry, colors, GPU glow), layers/ (bars, radial, wave, pulse)

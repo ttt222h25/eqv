@@ -7,12 +7,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -35,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eqv.visualizer.RuntimeState
+import com.eqv.visualizer.settings.Craft
 import com.eqv.visualizer.settings.SettingsRepository
 import com.eqv.visualizer.ui.theme.EqvTheme
 import com.eqv.visualizer.ui.theme.Tone
@@ -87,24 +91,30 @@ fun App(start: Screen = Screen.HOME) {
     val screen = stack.last()
     val go: (Screen) -> Unit = { stack.add(it) }
     val tourStep = rememberSaveable { mutableStateOf<TourStep?>(null) }
-    val tour = remember { Tour(tourStep) { repo.update { it.copy(onboardingDone = true) } } }
+    val tour = remember { Tour(tourStep, repo) }
     val back: () -> Unit = {
-        // The tour sends you to Edit; coming back is its last step.
-        if (screen == Screen.LAYERS && tour.step == TourStep.EDIT) tour.goTo(TourStep.DONE)
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
     // Only once the saved settings are in: until then everyone looks new.
     LaunchedEffect(ready, settings.onboardingDone) {
-        if (ready && !settings.onboardingDone && tour.step == null && stack.size == 1) tour.goTo(TourStep.WELCOME)
+        if (!ready) return@LaunchedEffect
+        // Android closed the app halfway: the half-made EQV is gone, so start making it again.
+        if (tour.step?.making == true && settings.activePresetId != Craft.DRAFT_ID) tour.goTo(TourStep.START)
+        if (!settings.onboardingDone && tour.step == null && stack.size == 1) tour.goTo(TourStep.WELCOME)
     }
     var guideOpen by remember { mutableStateOf<Guide?>(null) }
     BackHandler(enabled = stack.size > 1) { back() }
-    BackHandler(enabled = stack.size == 1 && tour.step != null && tour.step != TourStep.WELCOME) { tour.back(readPerms(ctx)) }
+    BackHandler(enabled = stack.size == 1 && tour.step != null && tour.step != TourStep.WELCOME) { tour.back() }
 
     // The room is the visuals full screen: no header, no bars.
     if (screen == Screen.ROOM) {
         RoomScreen(onExit = back, onHelp = { guideOpen = Guides.room })
         guideOpen?.let { g -> GuideDialog(g) { guideOpen = null } }
+        return
+    }
+
+    if (screen == Screen.HOME && tour.step?.onOwnPage == true) {
+        TourPage(tour, settings)
         return
     }
 
@@ -115,38 +125,45 @@ fun App(start: Screen = Screen.HOME) {
     }
 
     val guide = Guides.forScreen(screen)
-    Column(Modifier.fillMaxSize().pageBackground().systemBarsPadding()) {
-        Header(screen, onBack = back, onHelp = guide?.let { g -> { guideOpen = g } })
-        if (screen.preview) LivePreview(height = 236.dp)
-        // Create has its own tips per step; every other page offers its guide once.
-        if (guide != null && screen != Screen.CRAFT && tour.step == null) GuideBanner(guide) { guideOpen = guide }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (screen) {
-                Screen.HOME, Screen.ROOM -> {}
-                Screen.SETTINGS -> SettingsScreen(go)
-                Screen.LAYERS -> LayersScreen(go)
-                Screen.FILTER -> FilterScreen()
-                Screen.MOTION -> MotionScreen()
-                Screen.BEAT -> BeatScreen()
-                Screen.HAPTICS -> HapticsScreen()
-                Screen.THUMP -> ThumpScreen()
-                Screen.BEHAVIOR -> BehaviorScreen(go)
-                Screen.AUDIO -> AudioScreen()
-                Screen.PERFORMANCE -> PerformanceScreen()
-                Screen.PRESETS -> PresetsScreen(go)
-                Screen.LAB -> TestLabScreen(go)
-                Screen.CRAFT -> CraftScreen(onDone = back)
-                Screen.DEBUG -> DebugScreen()
-                Screen.PERMISSIONS -> PermissionsScreen()
-                Screen.GUIDES -> GuidesScreen(
-                    onTour = {
-                        stack.removeRange(1, stack.size)
-                        tour.goTo(TourStep.WELCOME)
-                    },
-                )
+    BoxWithConstraints(Modifier.fillMaxSize().pageBackground().systemBarsPadding().imePadding()) {
+        // The preview is what these pages are about: as big as leaves room for the controls.
+        val wide = maxWidth > maxHeight
+        val previewHeight = maxHeight * 0.42f
+        Row(Modifier.fillMaxSize()) {
+            if (wide && screen.preview) LivePreviewBeside(Modifier.weight(0.7f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Header(screen, onBack = back, onHelp = guide?.let { g -> { guideOpen = g } })
+                if (!wide && screen.preview) LivePreview(previewHeight)
+                // Create has its own tips per step; every other page offers its guide once.
+                if (guide != null && screen != Screen.CRAFT && tour.step == null) GuideBanner(guide) { guideOpen = guide }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (screen) {
+                        Screen.HOME, Screen.ROOM -> {}
+                        Screen.SETTINGS -> SettingsScreen(go)
+                        Screen.LAYERS -> LayersScreen(go)
+                        Screen.FILTER -> FilterScreen()
+                        Screen.MOTION -> MotionScreen()
+                        Screen.BEAT -> BeatScreen()
+                        Screen.HAPTICS -> HapticsScreen()
+                        Screen.THUMP -> ThumpScreen()
+                        Screen.BEHAVIOR -> BehaviorScreen(go)
+                        Screen.AUDIO -> AudioScreen()
+                        Screen.PERFORMANCE -> PerformanceScreen()
+                        Screen.PRESETS -> PresetsScreen(go)
+                        Screen.LAB -> TestLabScreen(go)
+                        Screen.CRAFT -> CraftScreen(onDone = back)
+                        Screen.DEBUG -> DebugScreen()
+                        Screen.PERMISSIONS -> PermissionsScreen()
+                        Screen.GUIDES -> GuidesScreen(
+                            onTour = {
+                                stack.removeRange(1, stack.size)
+                                tour.goTo(TourStep.WELCOME)
+                            },
+                        )
+                    }
+                }
             }
         }
-        if (screen == Screen.LAYERS && tour.step == TourStep.EDIT) TourEditBar(onDone = back)
     }
     guideOpen?.let { g -> GuideDialog(g) { guideOpen = null } }
 }

@@ -2,7 +2,6 @@ package com.eqv.visualizer.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -80,8 +79,9 @@ private const val BEHIND = 7
 private const val SWAY = 5f
 
 /**
- * An endless row of glass sleeves, one per preset. Drag any way: toward you or down pulls the
- * front one out, back up puts it back. The sleeve that ends up in front is picked.
+ * A row of glass sleeves, one per preset, from the first to the last. Drag toward you or down to
+ * pull the front one out, back up to put it back; past either end it gives a little and springs
+ * back. The sleeve that ends up in front is picked.
  */
 @Composable
 fun SleeveStack(
@@ -95,8 +95,6 @@ fun SleeveStack(
     reservedBottom: Dp,
     reservedEnd: Dp,
     modifier: Modifier = Modifier,
-    /** Dims every sleeve but the front one. */
-    spotlight: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,32 +105,30 @@ fun SleeveStack(
     val shown by rememberUpdatedState(onShown)
     val pick by rememberUpdatedState(onPick)
     val open by rememberUpdatedState(onOpen)
-    val focus by animateFloatAsState(if (spotlight) 1f else 0f, label = "spotlight")
 
-    suspend fun settle(target: Int) {
+    suspend fun settle(to: Int) {
+        val target = to.coerceIn(0, count - 1)
         // Picked before the animation, so Edit right after a swipe opens the new one.
-        pick(Math.floorMod(target, count))
+        pick(target)
         pos.animateTo(target.toFloat(), spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
     }
 
     // Switched from somewhere else (notification, tile, presets page): bring that one forward.
     LaunchedEffect(active, n) {
         val here = pos.targetValue.roundToInt()
-        if (Math.floorMod(here, n) != active) {
-            var delta = Math.floorMod(active - here, n)
-            if (delta > n / 2) delta -= n
-            if (abs(delta) > BEHIND) pos.snapTo((here + delta).toFloat()) else pos.animateTo((here + delta).toFloat())
+        if (here != active) {
+            if (abs(active - here) > BEHIND) pos.snapTo(active.toFloat()) else pos.animateTo(active.toFloat())
         }
     }
     LaunchedEffect(n) {
-        snapshotFlow { Math.floorMod(pos.value.roundToInt(), n) }.distinctUntilChanged().collect { shown(it) }
+        snapshotFlow { pos.value.roundToInt().coerceIn(0, n - 1) }.distinctUntilChanged().collect { shown(it) }
     }
     // Decode the next few pictures before they're needed, off the main thread.
     LaunchedEffect(sleeves, Tone.dark) {
         val dark = Tone.dark
         snapshotFlow { pos.value.roundToInt() }.distinctUntilChanged().collect { at ->
             withContext(Dispatchers.IO) {
-                for (d in listOf(-1, -2, BEHIND, BEHIND + 1, BEHIND + 2)) SleeveArt.image(ctx, sleeves[Math.floorMod(at + d, n)], dark)
+                for (d in listOf(-1, -2, BEHIND, BEHIND + 1, BEHIND + 2)) sleeves.getOrNull(at + d)?.let { SleeveArt.image(ctx, it, dark) }
             }
         }
     }
@@ -152,7 +148,8 @@ fun SleeveStack(
     Canvas(
         modifier
             .semantics {
-                contentDescription = "Preset ${presets[Math.floorMod(pos.value.roundToInt(), n)].name}"
+                val at = pos.value.roundToInt().coerceIn(0, n - 1)
+                contentDescription = "Preset ${presets[at].name}, ${at + 1} of $n"
                 onClick("Edit") { open(); true }
                 customActions = listOf(
                     CustomAccessibilityAction("Next preset") { scope.launch { settle(pos.targetValue.roundToInt() + 1) }; true },
@@ -174,8 +171,8 @@ fun SleeveStack(
                         // Lifted without moving: a tap on whichever sleeve is there.
                         if (currentEvent.changes.none { it.pressed }) {
                             val l = place(this, Size(size.width.toFloat(), size.height.toFloat()))
-                            val base = from.roundToInt()
-                            val hit = (0..BEHIND).firstOrNull { d ->
+                            val base = from.roundToInt().coerceIn(0, count - 1)
+                            val hit = (0..minOf(BEHIND, count - 1 - base)).firstOrNull { d ->
                                 val c = l.center(d.toFloat(), 0f)
                                 val half = l.side(d.toFloat()) * GLASS / 2
                                 abs(down.position.x - c.x) < half && abs(down.position.y - c.y) < half
@@ -186,7 +183,7 @@ fun SleeveStack(
                     }
                     fun follow() {
                         val p = from + (moved.x + moved.y) / step
-                        scope.launch { pos.snapTo(p) }
+                        scope.launch { pos.snapTo(held(p, count - 1)) }
                     }
                     follow()
                     drag(slop.id) { change ->
@@ -205,15 +202,15 @@ fun SleeveStack(
         val l = layout(size)
         val p = pos.value
         val dark = Tone.dark
-        floorLight(l, sleeves[Math.floorMod(p.roundToInt(), n)].hue)
-        val first = floor(p).toInt() - 1
-        val last = ceil(p).toInt() + BEHIND
+        floorLight(l, sleeves[p.roundToInt().coerceIn(0, n - 1)].hue)
+        val first = (floor(p).toInt() - 1).coerceAtLeast(0)
+        val last = (ceil(p).toInt() + BEHIND).coerceAtMost(n - 1)
         for (i in last downTo first) {
             val d = i - p
             // Fades in at the far end; the one being pulled out fades away toward you.
-            val alpha = (if (d >= 0f) (BEHIND + 0.6f - d).coerceIn(0f, 1f) else (1f + d * 1.5f).coerceIn(0f, 1f)) * (1f - 0.75f * focus * d.coerceIn(0f, 1f))
+            val alpha = if (d >= 0f) (BEHIND + 0.6f - d).coerceIn(0f, 1f) else (1f + d * 1.5f).coerceIn(0f, 1f)
             if (alpha <= 0.01f) continue
-            val img = SleeveArt.image(ctx, sleeves[Math.floorMod(i, n)], dark)
+            val img = SleeveArt.image(ctx, sleeves[i], dark)
             val c = l.center(d, SWAY * sin(i * 2.3f) * d.coerceIn(0f, 1f))
             val side = l.side(d)
             if (dark && d < 1f && d > -0.5f) mirrored(img, c, side, alpha * (1f - abs(d)) * 0.3f)
@@ -223,6 +220,15 @@ fun SleeveStack(
         }
     }
 }
+
+/** Past the first or the last sleeve the row only gives a little, and less the further you pull. */
+internal fun held(p: Float, last: Int): Float = when {
+    p < 0f -> -GIVE * (1f - 1f / (1f - p))
+    p > last -> last + GIVE * (1f - 1f / (1f + p - last))
+    else -> p
+}
+
+private const val GIVE = 0.45f
 
 private fun DrawScope.picture(img: ImageBitmap, c: Offset, side: Float, alpha: Float, filter: ColorFilter? = null) {
     val s = side.roundToInt()

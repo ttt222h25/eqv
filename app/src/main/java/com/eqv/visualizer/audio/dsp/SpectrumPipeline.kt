@@ -31,6 +31,9 @@ class SpectrumPipeline {
     /** Values for the debug panel. */
     val autoGainCeilingDb: Float get() = autoGain.ceilingDb
 
+    /** Off for sound that has no hits, where the detector would only find false ones. */
+    var findBeats = true
+
     fun reset() {
         smoother.reset()
         beat.reset()
@@ -118,7 +121,7 @@ class SpectrumPipeline {
         }
         out.silent = maxAbs < SILENT_SAMPLE
 
-        if (isBeat) {
+        if (isBeat && findBeats) {
             out.beatSeq++
             out.beatStrength = beat.lastStrength
             out.lastBeatNanos = nowNanos

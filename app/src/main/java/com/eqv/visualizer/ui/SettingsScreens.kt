@@ -545,8 +545,8 @@ fun AudioScreen() {
     val ctx = LocalContext.current
     val engine by RuntimeState.engine.collectAsStateWithLifecycle()
     ScrollColumn {
-        Group("Listen to") {
-            for (m in AudioSourceMode.entries) {
+        for ((title, modes) in listOf("Listen to" to mainSources, "More" to AudioSourceMode.entries - mainSources.toSet())) Group(title) {
+            for (m in modes) {
                 RadioRow(sourceName(m), sourceHint(m), s.behavior.audioSource == m) {
                     if (m == AudioSourceMode.PLAYBACK_CAPTURE) {
                         ctx.startActivity(Intent(ctx, ProjectionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
