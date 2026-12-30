@@ -433,13 +433,13 @@ fun sourceName(m: AudioSourceMode) = when (m) {
 val mainSources = listOf(AudioSourceMode.AUTO, AudioSourceMode.VISUALIZER, AudioSourceMode.MIC, AudioSourceMode.BOTH, AudioSourceMode.NONE)
 
 fun sourceHint(m: AudioSourceMode) = when (m) {
-    AudioSourceMode.AUTO -> "Best choice. Phone media, and the microphone if that stays silent."
+    AudioSourceMode.AUTO -> "Best choice: phone media, or the mic if that's silent."
     AudioSourceMode.VISUALIZER -> "Only what your phone plays, from any app."
     AudioSourceMode.PLAYBACK_CAPTURE -> "Full quality. Asks each time; Spotify blocks it."
-    AudioSourceMode.MIC -> "The room around you. Listens the whole time EQV is on."
+    AudioSourceMode.MIC -> "The room around you. Always listening."
     AudioSourceMode.DEMO -> "A built-in beat, no music needed."
-    AudioSourceMode.BOTH -> "Phone and room together. Listens the whole time EQV is on."
-    AudioSourceMode.NONE -> "EQV doesn't listen. The shapes move calmly by themselves."
+    AudioSourceMode.BOTH -> "Phone and room together. Always listening."
+    AudioSourceMode.NONE -> "Doesn't listen. Moves calmly by itself."
 }
 
 // ============================================================================ setup
