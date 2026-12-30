@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -122,10 +125,10 @@ fun rememberPerms(): PermState {
 
 /**
  * Home: your presets as a stack of glass sleeves. Swipe to flip through them (the front one is
- * switched on), tap the front one to edit it.
+ * switched on), tap the front one to edit it. The first-run [tour] plays right on this page.
  */
 @Composable
-fun HomeScreen(go: (Screen) -> Unit, onHelp: () -> Unit) {
+fun HomeScreen(go: (Screen) -> Unit, tour: Tour) {
     val ctx = LocalContext.current
     val repo = remember { SettingsRepository.get(ctx) }
     val s by repo.state.collectAsStateWithLifecycle()
@@ -143,7 +146,14 @@ fun HomeScreen(go: (Screen) -> Unit, onHelp: () -> Unit) {
         if (s.enabled) {
             RuntimeState.stopTests()
             VisualizerService.stop(ctx)
-        } else if (!perms.overlay) go(Screen.PERMISSIONS) else VisualizerService.start(ctx)
+        } else if (!perms.overlay) {
+            // The tour's card asks for it right here.
+            if (tour.step == null) go(Screen.PERMISSIONS)
+        } else {
+            // First time on: show something moving even in silence.
+            if (tour.step == TourStep.ON && (!perms.mic || !musicPlaying(ctx))) tour.playDemo()
+            VisualizerService.start(ctx)
+        }
     }
 
     val top = media.top
@@ -154,18 +164,34 @@ fun HomeScreen(go: (Screen) -> Unit, onHelp: () -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize().pageBackground()) {
         val wide = maxWidth > maxHeight
-        val notice = homeNotice(perms, service.needsAudioResume, Guides.home.key in s.guidesSeen)
+        val step = tour.step
+        val notice = if (step == null) homeNotice(perms, service.needsAudioResume) else null
+        // The step about the power button puts its card under it, clear of visuals at the bottom.
+        val cardOnTop = step == TourStep.ON && !wide
+        val cardBelow = step != null && !cardOnTop
+        var belowPx by remember { mutableIntStateOf(0) }
+        val below = with(LocalDensity.current) { belowPx.toDp() }
+        val stackBottom by animateDpAsState(
+            when {
+                wide -> 28.dp
+                cardBelow && belowPx > 0 -> below + 14.dp
+                notice != null -> PANELS_HEIGHT + NOTICE_HEIGHT
+                else -> PANELS_HEIGHT
+            },
+            label = "stack",
+        )
         SleeveStack(
             presets = presets,
             active = active,
             onShown = { shown = it },
             onPick = { i -> if (presets[i].id != s.activePresetId) repo.update { PresetOps.apply(it, presets[i].id) } },
-            onOpen = { go(Screen.LAYERS) },
+            onOpen = { if (step == null || step == TourStep.EDIT) go(Screen.LAYERS) },
             contentPadding = WindowInsets.systemBars.asPaddingValues(),
             reservedTop = if (wide) 8.dp else 72.dp,
-            reservedBottom = if (wide) 28.dp else if (notice != null) PANELS_HEIGHT + NOTICE_HEIGHT else PANELS_HEIGHT,
+            reservedBottom = stackBottom,
             reservedEnd = if (wide) WIDE_PANEL else 0.dp,
             modifier = Modifier.fillMaxSize().backdropSource(backdrop),
+            spotlight = step == TourStep.EDIT,
         )
 
         Row(
@@ -176,17 +202,29 @@ fun HomeScreen(go: (Screen) -> Unit, onHelp: () -> Unit) {
                 Text("EQV", style = MaterialTheme.typography.displayMedium)
                 Text(status, style = MaterialTheme.typography.labelMedium, color = Tone.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            RoundGlass(backdrop, "Create a preset", onClick = { go(Screen.CRAFT) }) { PlusIcon(Tone.text) }
+            Box(Modifier.asleep(step != null)) { RoundGlass(backdrop, "Create a preset", onClick = { go(Screen.CRAFT) }) { PlusIcon(Tone.text) } }
             Spacer(Modifier.width(10.dp))
-            PowerButton(backdrop, s.enabled, status, ::toggle)
+            Box(Modifier.asleep(step != null && step != TourStep.ON).beckon(step == TourStep.ON && !s.enabled && perms.overlay)) {
+                PowerButton(backdrop, s.enabled, status, ::toggle)
+            }
         }
+
+        val card: @Composable () -> Unit = {
+            TourCard(
+                tour, perms, service, s.enabled, front.name, presets.size, this.maxHeight * 0.62f,
+                onSetup = { go(Screen.PERMISSIONS) },
+                modifier = Modifier.glassOver(backdrop, 28.dp, blur = 26.dp),
+            )
+        }
+        if (cardOnTop) Box(Modifier.systemBarsPadding().padding(start = 16.dp, end = 16.dp, top = 84.dp)) { card() }
 
         Column(
             Modifier
                 .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
                 .then(if (wide) Modifier.width(WIDE_PANEL) else Modifier.fillMaxWidth())
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                .onSizeChanged { belowPx = it.height },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (notice != null) {
@@ -196,19 +234,12 @@ fun HomeScreen(go: (Screen) -> Unit, onHelp: () -> Unit) {
                         when (notice) {
                             HomeNotice.SETUP_OVERLAY, HomeNotice.SETUP_MIC, HomeNotice.SETUP_LISTENER -> go(Screen.PERMISSIONS)
                             HomeNotice.RESUME -> VisualizerService.start(ctx)
-                            HomeNotice.GUIDE -> {
-                                repo.update { it.copy(guidesSeen = it.guidesSeen + Guides.home.key) }
-                                onHelp()
-                            }
                         }
-                    },
-                    onDismiss = if (notice != HomeNotice.GUIDE) null else {
-                        { repo.update { it.copy(guidesSeen = it.guidesSeen + Guides.home.key) } }
                     },
                 )
             }
-            Row(
-                Modifier.fillMaxWidth().glassOver(backdrop, 28.dp).clickable(onClickLabel = "All presets") { go(Screen.PRESETS) }
+            if (cardBelow) card() else Row(
+                Modifier.asleep(cardOnTop).fillMaxWidth().glassOver(backdrop, 28.dp).clickable(onClickLabel = "All presets") { go(Screen.PRESETS) }
                     .heightIn(min = 82.dp).padding(start = 22.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -227,11 +258,18 @@ fun HomeScreen(go: (Screen) -> Unit, onHelp: () -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 PrimaryButton("Edit") { go(Screen.LAYERS) }
             }
-            Row(Modifier.fillMaxWidth().glassOver(backdrop, 26.dp).height(70.dp), verticalAlignment = Alignment.CenterVertically) {
-                DockItem("Presets", true, { SleevesIcon(it) }) {}
-                DockItem("Room", false, { RoomIcon(it) }) { go(Screen.ROOM) }
-                DockItem("Test lab", false, { LabIcon(it) }) { go(Screen.LAB) }
-                DockItem("Settings", false, { SettingsIcon(it) }) { go(Screen.SETTINGS) }
+            if (!cardBelow || step == TourStep.DONE) {
+                val open = { to: Screen ->
+                    // Going somewhere from the last step is a fine way to finish.
+                    if (step != null) tour.end()
+                    go(to)
+                }
+                Row(Modifier.asleep(cardOnTop).fillMaxWidth().glassOver(backdrop, 26.dp).height(70.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DockItem("Presets", true, { SleevesIcon(it) }) {}
+                    DockItem("Room", false, { RoomIcon(it) }) { open(Screen.ROOM) }
+                    DockItem("Test lab", false, { LabIcon(it) }) { open(Screen.LAB) }
+                    DockItem("Settings", false, { SettingsIcon(it) }) { open(Screen.SETTINGS) }
+                }
             }
         }
     }
@@ -248,29 +286,23 @@ private enum class HomeNotice(val text: String, val action: String) {
     SETUP_MIC("Allow the microphone. Android needs it for the system audio visualizer.", "Set up"),
     SETUP_LISTENER("Allow notification access, so EQV starts with your music.", "Set up"),
     RESUME("Android restarted EQV without microphone access.", "Resume"),
-    GUIDE("New here? The guide shows how everything works.", "Read"),
 }
 
-private fun homeNotice(p: PermState, needsResume: Boolean, guideSeen: Boolean): HomeNotice? = when {
+private fun homeNotice(p: PermState, needsResume: Boolean): HomeNotice? = when {
     needsResume -> HomeNotice.RESUME
     !p.overlay -> HomeNotice.SETUP_OVERLAY
     !p.mic -> HomeNotice.SETUP_MIC
     !p.listener -> HomeNotice.SETUP_LISTENER
-    !guideSeen -> HomeNotice.GUIDE
     else -> null
 }
 
 @Composable
-private fun NoticePanel(b: Backdrop, n: HomeNotice, onAction: () -> Unit, onDismiss: (() -> Unit)?) {
+private fun NoticePanel(b: Backdrop, n: HomeNotice, onAction: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().glassOver(b, 24.dp).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(n.text, style = MaterialTheme.typography.bodySmall, color = Tone.text, modifier = Modifier.weight(1f).padding(end = 10.dp))
-        if (onDismiss != null) {
-            GhostButton("Hide", onClick = onDismiss)
-            Spacer(Modifier.width(8.dp))
-        }
         GhostButton(n.action, onClick = onAction)
     }
 }
@@ -338,7 +370,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
             if (s.debug.showPanel) NavRow("Debug") { go(Screen.DEBUG) }
         }
         Group("Help") {
-            NavRow("Guides", "How every page and setting works, step by step") { go(Screen.GUIDES) }
+            NavRow("Guides", "The tour, and how every page and setting works") { go(Screen.GUIDES) }
             NavRow("Font license", "Big Shoulders, SIL Open Font License 1.1") { fonts = true }
         }
         Text(
@@ -404,12 +436,16 @@ fun sourceHint(m: AudioSourceMode) = when (m) {
 
 // ============================================================================ setup
 
+/** Opens the right system dialog or settings page for each permission. */
+class PermAsk(
+    val overlay: () -> Unit, val mic: () -> Unit, val notifications: () -> Unit, val listener: () -> Unit,
+    val usage: () -> Unit, val battery: () -> Unit, val appInfo: () -> Unit,
+)
+
 @Composable
-fun PermissionsScreen() {
+fun rememberPermAsk(): PermAsk {
     val ctx = LocalContext.current
-    val perms = rememberPerms()
-    var asked by remember { mutableIntStateOf(0) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asked++ }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
     fun open(intent: Intent) {
         try {
@@ -422,47 +458,52 @@ fun PermissionsScreen() {
         }
     }
 
+    val pkg = Uri.parse("package:${ctx.packageName}")
+    return PermAsk(
+        overlay = { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)) },
+        mic = { launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
+        notifications = { launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
+        listener = {
+            val component = ComponentName(ctx, NowPlayingListener::class.java).flattenToString()
+            open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component))
+        },
+        usage = { open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+        battery = { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
+        appInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) },
+    )
+}
+
+@Composable
+fun PermissionsScreen() {
+    val perms = rememberPerms()
+    val ask = rememberPermAsk()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Hint("Each permission says why it's needed. Nothing leaves your phone.")
         Group("Needed") {
-            PermRow("Display over other apps", "Draws the visuals on top of every app. Touches pass through.", perms.overlay) {
-                open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
-            }
-            PermRow("Microphone", "Android requires it for the system audio visualizer. EQV never records you.", perms.mic) {
-                launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-            }
-            PermRow("Notifications", "The on/off and preset switch in the notification.", perms.notifications) {
-                launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-            }
-            PermRow("Notification access", "Sees what's playing: starts with your music, album colors.", perms.listener) {
-                val component = ComponentName(ctx, NowPlayingListener::class.java).flattenToString()
-                open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component))
-            }
+            PermRow("Display over other apps", "Draws the visuals on top of every app. Touches pass through.", perms.overlay, ask.overlay)
+            PermRow("Microphone", "Android requires it for the system audio visualizer. EQV never records you.", perms.mic, ask.mic)
+            PermRow("Notifications", "The on/off and preset switch in the notification.", perms.notifications, ask.notifications)
+            PermRow("Notification access", "Sees what's playing: starts with your music, album colors.", perms.listener, ask.listener)
         }
-        if (!perms.overlay || !perms.listener) {
+        if (!perms.overlay || !perms.mic || !perms.listener) {
             Group("Android says \"restricted setting\"?") {
                 Text(
                     "Apps installed from a browser need one extra step:\n" +
                         "1. Tap Allow once (Android refuses).\n" +
                         "2. App info → ⋮ top right → Allow restricted settings.\n" +
-                        "3. Come back and tap Allow again.",
+                        "3. Come back and tap Allow again.\n" +
+                        "Microphone won't ask any more? App info → Permissions → Microphone.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                 )
                 Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
-                    GhostButton("Open app info") {
-                        open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
-                    }
+                    GhostButton("Open app info", onClick = ask.appInfo)
                 }
             }
         }
         Group("Optional") {
-            PermRow("Usage access", "Only for hiding EQV in chosen apps.", perms.usage) {
-                open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            }
-            PermRow("Battery: unrestricted", "Keeps auto-start instant. Some phones stop background apps early.", perms.batteryUnrestricted) {
-                open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
+            PermRow("Usage access", "Only for hiding EQV in chosen apps.", perms.usage, ask.usage)
+            PermRow("Battery: unrestricted", "Keeps auto-start instant. Some phones stop background apps early.", perms.batteryUnrestricted, ask.battery)
         }
         Group("Quick Settings tiles") {
             Hint("Pull down Quick Settings → pencil → drag in \"EQV\" and \"EQV preset\".")

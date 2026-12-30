@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import com.eqv.visualizer.audio.AudioEngine
 import com.eqv.visualizer.settings.BuiltInPresets
+import com.eqv.visualizer.settings.SettingsRepository
 import com.eqv.visualizer.ui.App
 import com.eqv.visualizer.ui.MainActivity
 import com.eqv.visualizer.ui.Screen
@@ -44,6 +45,7 @@ class UiShots(private val screen: Screen) {
         val first = BuiltInPresets.all.first()
         SimulatedAudio(first.look, AudioEngine.ring).advanceTo(3_200_000_000L)
         if (screen == Screen.ROOM) showFakeSong(rule.activity)
+        SettingsRepository.get(rule.activity).update { it.copy(onboardingDone = true) }
         // Manual clock: the preview and meters animate forever, so "idle" would never come.
         rule.mainClock.autoAdvance = false
         // MainActivity already set its content; swap what its ComposeView shows.

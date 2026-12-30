@@ -62,6 +62,7 @@ object Guides {
             GuideSection(
                 "First time",
                 items = listOf(
+                    item("The tour", "The first time you open EQV, a short tour walks you through these steps right on this page. Take it again any time from Settings → Guides."),
                     item("1. Setup", "If a card at the bottom says Set up, tap it and allow each item. Without \"Display over other apps\" the visuals can't appear over Spotify, YouTube and the rest."),
                     item("2. Turn it on", "Tap the power button at the top right: pink means on. With \"Start with music\" on (Behavior), it appears by itself when music plays and leaves when it stops."),
                     item("3. Pick a preset", "Swipe the glass sleeves in any direction. The one that lands in front is switched on."),

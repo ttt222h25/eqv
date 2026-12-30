@@ -20,17 +20,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eqv.visualizer.RuntimeState
+import com.eqv.visualizer.settings.SettingsRepository
 import com.eqv.visualizer.ui.theme.EqvTheme
 import com.eqv.visualizer.ui.theme.Tone
 import com.eqv.visualizer.ui.theme.glass
@@ -74,12 +79,27 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(start: Screen = Screen.HOME) {
+    val ctx = LocalContext.current
+    val repo = remember { SettingsRepository.get(ctx) }
+    val ready by repo.ready.collectAsStateWithLifecycle()
+    val settings by repo.state.collectAsStateWithLifecycle()
     val stack = remember { mutableStateListOf(Screen.HOME).apply { if (start != Screen.HOME) add(start) } }
     val screen = stack.last()
     val go: (Screen) -> Unit = { stack.add(it) }
-    val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    val tourStep = rememberSaveable { mutableStateOf<TourStep?>(null) }
+    val tour = remember { Tour(tourStep) { repo.update { it.copy(onboardingDone = true) } } }
+    val back: () -> Unit = {
+        // The tour sends you to Edit; coming back is its last step.
+        if (screen == Screen.LAYERS && tour.step == TourStep.EDIT) tour.goTo(TourStep.DONE)
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+    // Only once the saved settings are in: until then everyone looks new.
+    LaunchedEffect(ready, settings.onboardingDone) {
+        if (ready && !settings.onboardingDone && tour.step == null && stack.size == 1) tour.goTo(TourStep.WELCOME)
+    }
     var guideOpen by remember { mutableStateOf<Guide?>(null) }
     BackHandler(enabled = stack.size > 1) { back() }
+    BackHandler(enabled = stack.size == 1 && tour.step != null && tour.step != TourStep.WELCOME) { tour.back(readPerms(ctx)) }
 
     // The room is the visuals full screen: no header, no bars.
     if (screen == Screen.ROOM) {
@@ -90,8 +110,7 @@ fun App(start: Screen = Screen.HOME) {
 
     // Home draws edge to edge and has its own header.
     if (screen == Screen.HOME) {
-        HomeScreen(go, onHelp = { guideOpen = Guides.home })
-        guideOpen?.let { g -> GuideDialog(g) { guideOpen = null } }
+        HomeScreen(go, tour)
         return
     }
 
@@ -100,7 +119,7 @@ fun App(start: Screen = Screen.HOME) {
         Header(screen, onBack = back, onHelp = guide?.let { g -> { guideOpen = g } })
         if (screen.preview) LivePreview(height = 236.dp)
         // Create has its own tips per step; every other page offers its guide once.
-        if (guide != null && screen != Screen.CRAFT) GuideBanner(guide) { guideOpen = guide }
+        if (guide != null && screen != Screen.CRAFT && tour.step == null) GuideBanner(guide) { guideOpen = guide }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (screen) {
                 Screen.HOME, Screen.ROOM -> {}
@@ -119,9 +138,15 @@ fun App(start: Screen = Screen.HOME) {
                 Screen.CRAFT -> CraftScreen(onDone = back)
                 Screen.DEBUG -> DebugScreen()
                 Screen.PERMISSIONS -> PermissionsScreen()
-                Screen.GUIDES -> GuidesScreen()
+                Screen.GUIDES -> GuidesScreen(
+                    onTour = {
+                        stack.removeRange(1, stack.size)
+                        tour.goTo(TourStep.WELCOME)
+                    },
+                )
             }
         }
+        if (screen == Screen.LAYERS && tour.step == TourStep.EDIT) TourEditBar(onDone = back)
     }
     guideOpen?.let { g -> GuideDialog(g) { guideOpen = null } }
 }

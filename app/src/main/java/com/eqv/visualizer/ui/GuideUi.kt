@@ -164,13 +164,16 @@ fun TipCard(lines: List<String>, onHide: () -> Unit) {
 
 /** Every guide in one list, plus the switches that bring the tips and banners back. */
 @Composable
-fun GuidesScreen() {
+fun GuidesScreen(onTour: () -> Unit) {
     val ctx = LocalContext.current
     val repo = remember { SettingsRepository.get(ctx) }
     val s by repo.state.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<Guide?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Hint("Step-by-step help for every page. Each one explains what every setting does.")
+        Group("Tour") {
+            NavRow("Take the tour again", "The one-minute start: allow, pick, switch on, edit", onClick = onTour)
+        }
         Group("Guides") {
             for (g in Guides.all) NavRow(g.title, g.intro.substringBefore(". ") + ".") { open = g }
         }

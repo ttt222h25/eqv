@@ -8,4 +8,4 @@ captures/
 .kotlin/
 
 # Screenshots made by the shot tests
-shots/
+/shots/

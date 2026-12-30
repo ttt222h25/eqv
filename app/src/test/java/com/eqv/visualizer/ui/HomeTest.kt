@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -46,8 +47,13 @@ class HomeTest {
     @Before
     fun start() {
         rule.mainClock.autoAdvance = false
-        repo.update { PresetOps.apply(it, all[0].id) }
+        repo.update { PresetOps.apply(it, all[0].id).copy(onboardingDone = true) }
         settle(1500)
+        // A fresh install opens with the tour (see TourTest).
+        if (rule.onAllNodesWithText("Skip tour").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText("Skip tour").performClick()
+            settle(1500)
+        }
     }
 
     /** Lets the tap land, the screen change, then its animations finish (the clock is manual). */

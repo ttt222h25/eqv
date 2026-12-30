@@ -2,6 +2,7 @@ package com.eqv.visualizer.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -94,6 +95,8 @@ fun SleeveStack(
     reservedBottom: Dp,
     reservedEnd: Dp,
     modifier: Modifier = Modifier,
+    /** Dims every sleeve but the front one. */
+    spotlight: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,6 +107,7 @@ fun SleeveStack(
     val shown by rememberUpdatedState(onShown)
     val pick by rememberUpdatedState(onPick)
     val open by rememberUpdatedState(onOpen)
+    val focus by animateFloatAsState(if (spotlight) 1f else 0f, label = "spotlight")
 
     suspend fun settle(target: Int) {
         // Picked before the animation, so Edit right after a swipe opens the new one.
@@ -207,7 +211,7 @@ fun SleeveStack(
         for (i in last downTo first) {
             val d = i - p
             // Fades in at the far end; the one being pulled out fades away toward you.
-            val alpha = if (d >= 0f) (BEHIND + 0.6f - d).coerceIn(0f, 1f) else (1f + d * 1.5f).coerceIn(0f, 1f)
+            val alpha = (if (d >= 0f) (BEHIND + 0.6f - d).coerceIn(0f, 1f) else (1f + d * 1.5f).coerceIn(0f, 1f)) * (1f - 0.75f * focus * d.coerceIn(0f, 1f))
             if (alpha <= 0.01f) continue
             val img = SleeveArt.image(ctx, sleeves[Math.floorMod(i, n)], dark)
             val c = l.center(d, SWAY * sin(i * 2.3f) * d.coerceIn(0f, 1f))
